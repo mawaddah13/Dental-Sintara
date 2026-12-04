@@ -1,14 +1,16 @@
 'use client';
 
 // navbar halaman publik (kaca, menempel di atas)
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { FiMenu, FiShoppingBag, FiX } from 'react-icons/fi';
 import Logo from './Logo';
 import { Button, cn } from './ui';
 import { PUBLIC_LINKS } from '@/data/navigasi';
 import { useKeranjang } from '@/lib/browser/keranjang';
+
+const BAGIAN_BERANDA = ['layanan', 'dokter', 'kontak'];
 
 function TombolPasien({ jumlah }) {
   return (
@@ -45,8 +47,14 @@ function TombolTamu() {
 
 export default function Navbar({ isPasien }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [terbuka, setTerbuka] = useState(false);
+  const [bagianAktif, setBagianAktif] = useState(pathname);
+  const sedangGulir = useRef(false);
+  const tujuanSetelahPindah = useRef(null);
+  const timerGulir = useRef(null);
   const { jumlah } = useKeranjang();
+
   let labelMenu = 'Buka menu';
   let IkonMenu = FiMenu;
   if (terbuka) {
@@ -54,17 +62,115 @@ export default function Navbar({ isPasien }) {
     IkonMenu = FiX;
   }
 
+  const kunciAktifSementara = (href) => {
+    setBagianAktif(href);
+    sedangGulir.current = true;
+    clearTimeout(timerGulir.current);
+    timerGulir.current = setTimeout(() => {
+      sedangGulir.current = false;
+    }, 800);
+  };
+
+  // pantau posisi scroll di halaman utama supaya garis aktif pindah otomatis
+  useEffect(() => {
+    if (pathname !== '/') {
+      setBagianAktif(pathname);
+      return;
+    }
+
+    if (tujuanSetelahPindah.current) {
+      const id = tujuanSetelahPindah.current;
+      tujuanSetelahPindah.current = null;
+      const target = document.getElementById(id);
+      if (target) {
+        kunciAktifSementara(`/#${id}`);
+        window.history.replaceState(null, '', `/#${id}`);
+        requestAnimationFrame(() => {
+          target.scrollIntoView({ behavior: 'smooth' });
+        });
+      }
+    } else if (window.location.hash) {
+      setBagianAktif(`/${window.location.hash}`);
+    } else {
+      setBagianAktif('/');
+    }
+
+    const perbaruiAktifSaatScroll = () => {
+      if (sedangGulir.current) return;
+
+      const diPalingBawah = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40;
+      if (diPalingBawah) {
+        setBagianAktif('/#kontak');
+        return;
+      }
+
+      let terpilih = '/';
+      for (let i = BAGIAN_BERANDA.length - 1; i >= 0; i -= 1) {
+        const id = BAGIAN_BERANDA[i];
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top <= 180) {
+          terpilih = `/#${id}`;
+          break;
+        }
+      }
+      setBagianAktif(terpilih);
+    };
+
+    window.addEventListener('scroll', perbaruiAktifSaatScroll, { passive: true });
+    return () => window.removeEventListener('scroll', perbaruiAktifSaatScroll);
+  }, [pathname]);
+
+  useEffect(() => () => clearTimeout(timerGulir.current), []);
+
+  const tanganiKlik = (e, href) => {
+    setTerbuka(false);
+    if (e.currentTarget && typeof e.currentTarget.blur === 'function') {
+      e.currentTarget.blur();
+    }
+
+    if (pathname === '/') {
+      if (href === '/') {
+        e.preventDefault();
+        kunciAktifSementara('/');
+        window.history.replaceState(null, '', '/');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
+
+      if (href.startsWith('/#')) {
+        const id = href.slice(2);
+        const target = document.getElementById(id);
+        if (target) {
+          e.preventDefault();
+          kunciAktifSementara(href);
+          window.history.replaceState(null, '', href);
+          target.scrollIntoView({ behavior: 'smooth' });
+        }
+      }
+      return;
+    }
+
+    if (href.startsWith('/#')) {
+      e.preventDefault();
+      tujuanSetelahPindah.current = href.slice(2);
+      router.push('/', { scroll: false });
+    }
+  };
+
   return (
     <div className="sticky top-3 z-40 px-3 pt-3 md:px-5">
       <nav className="glass-pekat relative mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-3 rounded-full pr-2 pl-4 md:pl-6" aria-label="Navigasi utama">
-        <Logo textClassName="[&_small]:hidden sm:[&_small]:block" />
+        <div onClick={(e) => tanganiKlik(e, '/')}>
+          <Logo textClassName="[&_small]:hidden sm:[&_small]:block" />
+        </div>
 
         <ul className="hidden items-center gap-1 lg:flex">
           {PUBLIC_LINKS.map((l) => (
             <li key={l.href}>
               <Link
                 href={l.href}
-                data-active={pathname === l.href}
+                onClick={(e) => tanganiKlik(e, l.href)}
+                data-active={bagianAktif === l.href}
                 className="link-underline block rounded-full px-3.5 py-2 text-sm font-medium text-teks-sedang hover:text-biru data-[active=true]:font-semibold data-[active=true]:text-biru"
               >
                 {l.label}
@@ -92,8 +198,8 @@ export default function Navbar({ isPasien }) {
               <li key={l.href}>
                 <Link
                   href={l.href}
-                  onClick={() => setTerbuka(false)}
-                  className={cn('block rounded-2xl px-4 py-3 text-sm font-medium hover:bg-biru/10 hover:text-biru', pathname === l.href && 'bg-biru/10 text-biru')}
+                  onClick={(e) => tanganiKlik(e, l.href)}
+                  className={cn('block rounded-2xl px-4 py-3 text-sm font-medium hover:bg-biru/10 hover:text-biru', bagianAktif === l.href && 'bg-biru/10 text-biru')}
                 >
                   {l.label}
                 </Link>
@@ -101,7 +207,7 @@ export default function Navbar({ isPasien }) {
             ))}
             {!isPasien && (
               <li>
-                <Link href="/login" className="block rounded-2xl px-4 py-3 text-sm font-semibold text-biru hover:bg-biru/10">
+                <Link href="/login" onClick={() => setTerbuka(false)} className="block rounded-2xl px-4 py-3 text-sm font-semibold text-biru hover:bg-biru/10">
                   Masuk / Daftar
                 </Link>
               </li>

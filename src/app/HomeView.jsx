@@ -119,7 +119,7 @@ export default function HomeView({ isPasien, bookingHref, layanan, statistik, do
             </p>
             <div className="mt-8 flex items-center gap-2.5">
               <Button href={bookingHref}>Booking jadwal</Button>
-              <Button href="/jadwal-dokter" variant="kaca" size="icon" aria-label="Lihat dokter dan jadwal">
+              <Button href="/#dokter" variant="kaca" size="icon" aria-label="Lihat dokter dan jadwal">
                 <FiArrowUpRight size={18} />
               </Button>
             </div>
@@ -185,7 +185,7 @@ export default function HomeView({ isPasien, bookingHref, layanan, statistik, do
           title="Layanan perawatan gigi"
           sub="Lima poli rawat jalan dalam satu klinik. Harga adalah estimasi awal; biaya akhir mengikuti tindakan yang dilakukan dokter."
         >
-          <Button href="/jadwal-dokter" variant="kaca">Lihat semua dokter</Button>
+          <Button href="/#dokter" variant="kaca">Lihat semua dokter</Button>
         </SectionHead>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-6">
           {POLI.map((p, i) => (
@@ -195,7 +195,7 @@ export default function HomeView({ isPasien, bookingHref, layanan, statistik, do
       </section>
 
       {/* tentang */}
-      <section id="tentang" className="mx-auto max-w-[1200px] px-5 pt-24">
+      <section id="tentang" className="mx-auto max-w-[1200px] scroll-mt-28 px-5 pt-24">
         <div className="grid items-center gap-12 lg:grid-cols-2">
           <div className="glass relative flex min-h-[380px] flex-col justify-between overflow-hidden rounded-[32px] p-7">
             <div className="glass-pekat relative z-10 max-w-[240px] rounded-[18px] p-4">
@@ -240,7 +240,7 @@ export default function HomeView({ isPasien, bookingHref, layanan, statistik, do
       </section>
 
       {/* dokter */}
-      <section id="dokter" className="mx-auto max-w-[1200px] px-5 pt-24">
+      <section id="dokter" className="mx-auto max-w-[1200px] scroll-mt-28 px-5 pt-24">
         <SectionHead title="Dokter & jadwal praktik" sub="Sisa kuota dihitung untuk tanggal praktik terdekat setiap sesi.">
           <Button href="/jadwal-dokter" variant="kaca">Cari & filter jadwal</Button>
         </SectionHead>

@@ -19,7 +19,7 @@ import {
 export const PUBLIC_LINKS = [
   { href: '/', label: 'Beranda' },
   { href: '/#layanan', label: 'Layanan' },
-  { href: '/jadwal-dokter', label: 'Dokter & Jadwal' },
+  { href: '/#dokter', label: 'Dokter & Jadwal' },
   { href: '/obat', label: 'Apotek' },
   { href: '/#kontak', label: 'Kontak' },
 ];
