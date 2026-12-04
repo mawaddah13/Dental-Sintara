@@ -1,0 +1,97 @@
+// pembungkus api route & server action supaya error selalu jadi pesan yang rapi
+import { NextResponse } from 'next/server';
+import { revalidatePath } from 'next/cache';
+import { ErrorAplikasi } from './validasi';
+
+// pesan ramah untuk constraint postgresql (nama constraint ada di database/schema.sql)
+const PESAN_CONSTRAINT = {
+  uq_users_email: 'Email sudah terdaftar.',
+  ck_users_domain: 'Domain email tidak sesuai: akun internal wajib @dentalsintara.id, pasien wajib email umum.',
+  uq_pasien_nik: 'NIK sudah terdaftar pada pasien lain.',
+  uq_pasien_rm: 'Nomor rekam medis sudah dipakai.',
+  ck_pasien_nik: 'NIK harus terdiri dari 16 digit angka.',
+  ck_pasien_tgl: 'Tanggal lahir tidak boleh melebihi hari ini.',
+  uq_dokter_kode: 'Kode dokter sudah dipakai.',
+  uq_layanan_kode: 'Kode layanan sudah dipakai.',
+  uq_layanan_nama: 'Nama layanan sudah ada.',
+  ck_jadwal_jam: 'Jam selesai harus lebih besar dari jam mulai.',
+  ck_jadwal_kuota: 'Kuota harian harus lebih dari 0.',
+  ck_jadwal_bentrok: 'Jadwal bentrok dengan jadwal aktif lain milik dokter yang sama.',
+  uq_kunjungan_pasien_dokter_tanggal: 'Pasien sudah memiliki jadwal pada dokter dan tanggal yang sama.',
+  uq_kunjungan_antrean: 'Nomor antrean bentrok, silakan coba lagi.',
+  ck_kunjungan_alasan_batal: 'Alasan pembatalan wajib diisi.',
+  ck_kunjungan_jadwal_aktif: 'Jadwal tidak dapat dihapus karena masih ada kunjungan yang belum selesai atau dibatalkan.',
+  uq_pemeriksaan_kunjungan: 'Kunjungan ini sudah memiliki hasil pemeriksaan.',
+  ck_pemeriksaan_status: 'Hasil pemeriksaan hanya dapat diinput saat status kunjungan Diperiksa.',
+  uq_obat_kode: 'Kode obat sudah dipakai.',
+  ck_obat_stok: 'Stok obat tidak mencukupi / tidak boleh negatif.',
+  ck_obat_harga: 'Harga tidak boleh negatif.',
+};
+
+const PESAN_KODE = {
+  23503: 'Data masih dipakai oleh data lain sehingga tidak dapat dihapus. Nonaktifkan saja.',
+  23505: 'Data duplikat: nilai tersebut sudah terdaftar.',
+  23502: 'Ada kolom wajib yang belum diisi.',
+  23514: 'Data tidak memenuhi aturan validasi.',
+  '22P02': 'Format data tidak valid.',
+  22007: 'Format tanggal tidak valid.',
+  22008: 'Tanggal di luar jangkauan.',
+};
+
+/** mengubah error apa pun menjadi { status, pesan } */
+export function terjemahkanError(err) {
+  if (err instanceof ErrorAplikasi) return { status: err.status, pesan: err.message };
+  if (err && err.constraint && PESAN_CONSTRAINT[err.constraint]) return { status: 400, pesan: PESAN_CONSTRAINT[err.constraint] };
+  if (err && err.code && PESAN_KODE[err.code]) return { status: 400, pesan: PESAN_KODE[err.code] };
+  console.error('[error server]', err);
+  return { status: 500, pesan: 'Terjadi kesalahan pada server.' };
+}
+
+export function jsonOk(data = {}, status = 200) {
+  return NextResponse.json({ ok: true, ...data }, { status });
+}
+
+/** pembungkus route handler: error otomatis dikirim sebagai json { ok: false, message } */
+export function apiRoute(fungsi) {
+  return async (req, ctx) => {
+    try {
+      return await fungsi(req, ctx);
+    } catch (err) {
+      const { status, pesan } = terjemahkanError(err);
+      return NextResponse.json({ ok: false, message: pesan }, { status });
+    }
+  };
+}
+
+/** pembungkus server action: selalu mengembalikan { ok, message } lalu menyegarkan halaman */
+export async function jalankanAksi(fungsi) {
+  try {
+    const hasil = await fungsi();
+    revalidatePath('/', 'layout');
+    return { ok: true, ...hasil };
+  } catch (err) {
+    return { ok: false, message: terjemahkanError(err).pesan };
+  }
+}
+
+export async function bacaBody(req) {
+  try {
+    return await req.json();
+  } catch {
+    throw new ErrorAplikasi('Body request harus berupa json yang valid.');
+  }
+}
+
+export async function idDariUrl(params) {
+  const { id } = await params;
+  const n = Number(id);
+  if (!Number.isInteger(n) || n <= 0) throw new ErrorAplikasi('ID tidak valid.', 404);
+  return n;
+}
+
+/** formdata -> objek biasa, field checkbox diubah menjadi boolean */
+export function formKeObjek(formData, fieldCheckbox = []) {
+  const data = Object.fromEntries(formData.entries());
+  for (const f of fieldCheckbox) data[f] = formData.get(f) === 'on';
+  return data;
+}
