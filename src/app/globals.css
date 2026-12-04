@@ -102,7 +102,8 @@
 
   a,
   button {
-    transition-property: color, background-color, border-color, opacity, box-shadow, transform;
+    /* tailwind v4 memakai properti translate & scale (bukan transform), jadi ikut dianimasikan */
+    transition-property: color, background-color, border-color, opacity, box-shadow, transform, translate, scale, rotate;
     transition-duration: 250ms;
     transition-timing-function: var(--ease-smooth);
   }
@@ -259,7 +260,7 @@
 
 /* kartu terangkat saat hover */
 .hover-lift {
-  transition: transform 0.35s var(--ease-smooth), box-shadow 0.35s var(--ease-smooth);
+  transition: transform 0.35s var(--ease-smooth), translate 0.35s var(--ease-smooth), box-shadow 0.35s var(--ease-smooth);
 }
 
 .hover-lift:hover {

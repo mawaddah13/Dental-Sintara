@@ -17,7 +17,7 @@ export default async function HomePage() {
         bookingHref={tautanBooking(isPasien)}
         layanan={layanan}
         statistik={statistik}
-        dokter={dokter.slice(0, 6).map((d) => ({ ...d, bookingHref: tautanBooking(isPasien, d.id) }))}
+        dokter={dokter.map((d) => ({ ...d, bookingHref: tautanBooking(isPasien, d.id) }))}
       />
     </PublicShell>
   );

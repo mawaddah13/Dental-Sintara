@@ -50,7 +50,7 @@ export function useAksi({ setelahBerhasil } = {}) {
  * form dengan pemeriksaan input di browser sebelum dikirim.
  * format aturan ada di lib/validasi.js, fungsi kirim mengembalikan { ok, message }
  */
-export function useForm({ aturan = {}, kirim, setelahBerhasil }) {
+export function useForm({ aturan = {}, kirim, setelahBerhasil, saatTidakValid }) {
   const [errors, setErrors] = useState({});
   const [jalankan, sedangProses] = useAksi({ setelahBerhasil });
   const tampilkan = useNotifikasi();
@@ -63,9 +63,34 @@ export function useForm({ aturan = {}, kirim, setelahBerhasil }) {
     setErrors(hasilCek);
     if (Object.keys(hasilCek).length > 0) {
       tampilkan('Periksa kembali isian yang ditandai merah.', 'gagal');
+      // form bertahap memakai ini untuk kembali ke langkah yang masih salah
+      if (saatTidakValid) saatTidakValid(hasilCek);
       return;
     }
     jalankan(() => kirim(data, formData));
+  };
+
+  /**
+   * untuk form bertahap: periksa sebagian field saja (field pada satu langkah).
+   * mengembalikan true bila semua field tersebut sudah benar.
+   */
+  const periksaLangkah = (form, daftarNama) => {
+    const data = Object.fromEntries(new FormData(form).entries());
+    const aturanLangkah = {};
+    for (const nama of daftarNama) {
+      if (aturan[nama]) aturanLangkah[nama] = aturan[nama];
+    }
+    const hasilCek = periksaForm(data, aturanLangkah);
+    setErrors((lama) => {
+      const baru = { ...lama };
+      for (const nama of daftarNama) delete baru[nama];
+      return { ...baru, ...hasilCek };
+    });
+    if (Object.keys(hasilCek).length > 0) {
+      tampilkan('Lengkapi isian yang ditandai merah sebelum lanjut.', 'gagal');
+      return false;
+    }
+    return true;
   };
 
   // error di satu field hilang begitu field tersebut diubah
@@ -80,5 +105,5 @@ export function useForm({ aturan = {}, kirim, setelahBerhasil }) {
     }
   };
 
-  return { errors, kirimForm, saatDiubah, sedangProses };
+  return { errors, kirimForm, saatDiubah, periksaLangkah, sedangProses };
 }

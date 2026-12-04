@@ -4,7 +4,7 @@
 import { FiCheckSquare, FiClock, FiInbox, FiPackage, FiUserPlus, FiUsers } from 'react-icons/fi';
 import { TombolAksi, TombolBatal } from '@/components/Actions';
 import DataTable from '@/components/DataTable';
-import { Badge, Button, Card, CardHead, Kpi, KpiRow, NomorAntrean, PageHeader } from '@/components/ui';
+import { Badge, Button, Card, CardHead, Kpi, KpiRow, NomorAntrean, PageHeader, StatusVerifikasi } from '@/components/ui';
 import { apiKunjungan } from '@/lib/browser/api';
 import { jam, tanggalHari } from '@/lib/format';
 
@@ -19,7 +19,7 @@ function TiketAntrean({ k, kolom, index }) {
   const bisaBatal = ['terjadwal', 'menunggu'].includes(k.status_kunjungan);
   return (
     <div
-      className="animate-stagger flex min-h-[148px] flex-col justify-between gap-2.5 rounded-2xl bg-white/90 p-3 text-[13px] shadow-[0_8px_18px_-14px_rgba(20,72,184,0.7)]"
+      className="animate-stagger flex min-w-0 flex-col justify-between gap-3 rounded-2xl bg-white/90 p-3 text-[13px] shadow-[0_8px_18px_-14px_rgba(20,72,184,0.7)]"
       style={{ '--i': index }}
     >
       <div className="grid gap-2">
@@ -32,16 +32,17 @@ function TiketAntrean({ k, kolom, index }) {
             </div>
           </div>
         </div>
-        {k.jenis_kunjungan === 'walk-in' && (
-          <div>
+        <div className="flex flex-wrap gap-1.5">
+          {k.jenis_kunjungan === 'walk-in' && (
             <Badge warna="toska" titik={false}>
               Walk-in
             </Badge>
-          </div>
-        )}
+          )}
+          {k.status_verifikasi !== 'TERVERIFIKASI' && <StatusVerifikasi status={k.status_verifikasi} />}
+        </div>
       </div>
       {(kolom.aksi || bisaBatal) && (
-        <div className="flex flex-nowrap gap-1.5">
+        <div className="flex flex-wrap gap-1.5">
           {kolom.aksi && (
             <TombolAksi size="xs" onRun={() => apiKunjungan.ubahStatus(k.id, kolom.aksi.status)}>
               {kolom.aksi.label}
@@ -120,11 +121,11 @@ export default function AntreanView({ hariIni, pending, antrean, stat }) {
 
       <Card id="papan" className="mt-5 scroll-mt-6">
         <CardHead title="Papan antrean" subtitle="Perbarui status saat pasien tiba dan saat dipanggil ke ruang periksa." />
-        <div className="grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3.5 sm:grid-cols-2 2xl:grid-cols-4">
           {KOLOM_PAPAN.map((kolom) => {
             const daftar = antrean.filter((k) => k.status_kunjungan === kolom.status);
             return (
-              <div key={kolom.status} className="min-h-40 rounded-3xl border border-white/80 bg-white/40 p-3.5">
+              <div key={kolom.status} className="min-h-40 min-w-0 rounded-3xl border border-white/80 bg-white/40 p-3.5">
                 <h3 className="mb-3 flex items-center justify-between text-sm font-bold">
                   {kolom.judul}{' '}
                   <Badge warna="abu" titik={false}>
@@ -132,7 +133,7 @@ export default function AntreanView({ hariIni, pending, antrean, stat }) {
                   </Badge>
                 </h3>
                 {daftar.length === 0 && <p className="text-[13px] text-teks-pudar">Kosong</p>}
-                <div className="grid gap-2.5">
+                <div className="grid grid-cols-1 gap-2.5">
                   {daftar.map((k, i) => (
                     <TiketAntrean key={k.id} k={k} kolom={kolom} index={i} />
                   ))}

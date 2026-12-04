@@ -213,7 +213,7 @@ export default function PeriksaView({ kunjungan: k, riwayat, hasil, layanan, oba
         pesanAman="Tetap konfirmasi langsung kepada pasien sebelum peresepan."
       />
 
-      <div className="grid items-start gap-5 xl:grid-cols-[1.3fr_1fr]">
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         {k.status_kunjungan === 'diperiksa' && <FormPemeriksaan kunjungan={k} layanan={layanan} obat={obat} />}
         {k.status_kunjungan !== 'diperiksa' && <HasilPemeriksaan k={k} hasil={hasil} />}
 

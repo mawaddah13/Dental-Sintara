@@ -21,7 +21,7 @@ export async function checkout(userId, b) {
     const pasienId = pr[0].id;
 
     const { rows: obat } = await c.query(
-      `SELECT id, nama_obat, harga, stok, butuh_resep, is_active FROM obat WHERE id = ANY($1::INTEGER[])`,
+      `SELECT id, nama_obat, satuan, harga, stok, butuh_resep, is_active FROM obat WHERE id = ANY($1::INTEGER[])`,
       [items.map((i) => i.fk_obat_id)],
     );
 
@@ -54,7 +54,8 @@ export async function checkout(userId, b) {
       }
       const subtotal = Number(o.harga) * it.jumlah;
       total += subtotal;
-      return { ...it, harga: Number(o.harga), subtotal };
+      // nama, satuan & status resep disalin supaya riwayat tetap terbaca walau obatnya nanti dihapus
+      return { ...it, nama_obat: o.nama_obat, satuan: o.satuan, butuh_resep: o.butuh_resep, harga: Number(o.harga), subtotal };
     });
 
     await c.query(`SELECT PG_ADVISORY_XACT_LOCK(HASHTEXT('transaksi:' || CURRENT_DATE::TEXT))`);
@@ -70,8 +71,9 @@ export async function checkout(userId, b) {
     );
     for (const d of detail) {
       await c.query(
-        `INSERT INTO detail_transaksi_obat (fk_transaksi_id, fk_obat_id, jumlah, harga_satuan, subtotal) VALUES ($1, $2, $3, $4, $5)`,
-        [tr[0].id, d.fk_obat_id, d.jumlah, d.harga, d.subtotal],
+        `INSERT INTO detail_transaksi_obat (fk_transaksi_id, fk_obat_id, nama_obat, satuan, butuh_resep, jumlah, harga_satuan, subtotal)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [tr[0].id, d.fk_obat_id, d.nama_obat, d.satuan, d.butuh_resep, d.jumlah, d.harga, d.subtotal],
       );
     }
     return tr[0];

@@ -25,6 +25,31 @@ export function labelSesi(sesi) {
   return sesi.replace('-', ' - ');
 }
 
+// catatan di bawah kolom nik pada form yang diisi pasien
+export const CATATAN_NIK = 'Pastikan 16 digit NIK sesuai KTP/KK. Untuk pasien baru, harap membawa KTP/KK saat kunjungan pertama untuk verifikasi.';
+
+// status verifikasi identitas pasien
+export const STATUS_VERIFIKASI = {
+  BELUM_VERIFIKASI: { label: 'Belum Verifikasi', warna: 'kuning' },
+  TERVERIFIKASI: { label: 'Terverifikasi', warna: 'hijau' },
+};
+
+// catatan kedatangan pada tiket booking & detail janji temu
+export const CATATAN_KEDATANGAN = [
+  'Harap hadir di klinik di dalam rentang jam sesi yang dipilih (maksimal 1 jam sebelum sesi berakhir).',
+  'Tunjukkan Kode Kunjungan ini di meja resepsionis untuk registrasi ulang.',
+  'Pasien wajib membawa identitas diri untuk verifikasi data: KTP asli (untuk pasien usia 17 tahun ke atas) atau fotokopi Kartu Keluarga (KK) / KIA (untuk pasien anak di bawah 17 tahun).',
+];
+
+/**
+ * kewenangan layanan dokter (kebijakan klinik):
+ * semua dokter boleh mengerjakan layanan gigi umum, ditambah layanan sesuai spesialisasinya.
+ * contoh: ortodonti = layanan umum + pasang/kontrol behel.
+ */
+export function layananDiizinkan(spesialisasiDokter, kategoriLayanan) {
+  return kategoriLayanan === 'Gigi Umum' || kategoriLayanan === spesialisasiDokter;
+}
+
 export const KATEGORI_OBAT = ['Analgesik', 'Antibiotik', 'Antiseptik Mulut', 'Perawatan Gigi'];
 
 export const STOK_MENIPIS = 10;

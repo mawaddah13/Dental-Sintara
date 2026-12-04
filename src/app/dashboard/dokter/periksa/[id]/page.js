@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import PeriksaView from './PeriksaView';
 import { ambilSesi, idDokter } from '@/lib/sesi';
 import { ambilDetailPemeriksaan, ambilLayanan, ambilObat } from '@/lib/query';
+import { layananDiizinkan } from '@/lib/konstanta';
 
 export const metadata = { title: 'Pemeriksaan Pasien' };
 
@@ -19,7 +20,10 @@ export default async function PeriksaPage({ params }) {
       kunjungan={detail.kunjungan}
       riwayat={detail.riwayat}
       hasil={detail.hasil}
-      layanan={layanan.map((l) => ({ id: l.id, nama_layanan: l.nama_layanan, kategori_poli: l.kategori_poli }))}
+      // dokter hanya bisa memilih layanan umum + layanan spesialisasinya
+      layanan={layanan
+        .filter((l) => layananDiizinkan(detail.kunjungan.spesialisasi, l.kategori_poli))
+        .map((l) => ({ id: l.id, nama_layanan: l.nama_layanan, kategori_poli: l.kategori_poli }))}
       obat={obat.map((o) => ({ id: o.id, nama_obat: o.nama_obat, stok: o.stok }))}
     />
   );

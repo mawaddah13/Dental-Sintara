@@ -19,13 +19,22 @@ const CEK_EMAIL_RESMI = { wajib: true, jenis: 'email', domain: 'resmi' };
 const CEK_PASSWORD_BARU = { wajib: true, min: 8, maks: 72 };
 const CEK_PASSWORD_OPSIONAL = { min: 8, maks: 72 };
 
+// profil publik yang tampil di halaman profil dokter
+const FIELD_PROFIL_DOKTER = [
+  { name: 'tahun_pengalaman', label: 'Lama pengalaman (tahun)', type: 'number', cek: { jenis: 'angka', bulat: true, nilaiMin: 0, nilaiMaks: 60 } },
+  { name: 'tentang', label: 'Tentang dokter', type: 'textarea', span: true, placeholder: 'Ringkasan singkat untuk pasien', cek: { maks: 1000 } },
+  { name: 'keahlian', label: 'Keahlian (satu per baris)', type: 'textarea', span: true, cek: { maks: 2000 } },
+  { name: 'prestasi', label: 'Prestasi & sertifikasi (satu per baris)', type: 'textarea', span: true, cek: { maks: 2000 } },
+];
+
 const FIELD_DOKTER_BARU = [
   { name: 'nama_lengkap', label: 'Nama lengkap & gelar', span: true, placeholder: 'drg. Nama Lengkap, Sp.KG', cek: CEK_NAMA },
-  { name: 'email', label: 'Email resmi', type: 'email', placeholder: `dr.nama${DOMAIN_RESMI}`, hint: `Harus berakhiran ${DOMAIN_RESMI}`, cek: CEK_EMAIL_RESMI },
+  { name: 'email', label: 'Email resmi', type: 'email', placeholder: `drg.nama${DOMAIN_RESMI}`, hint: `Harus berakhiran ${DOMAIN_RESMI}`, cek: CEK_EMAIL_RESMI },
   { name: 'password', label: 'Password awal', type: 'password', cek: CEK_PASSWORD_BARU },
   { name: 'kode_dokter', label: 'Kode dokter', cek: { wajib: true, maks: 20 } },
   { name: 'spesialisasi', label: 'Spesialisasi', type: 'select', options: OPSI_SPESIALISASI, cek: { wajib: true } },
-  { name: 'no_telepon', label: 'Nomor telepon', type: 'tel', span: true, cek: { wajib: true, jenis: 'telepon' } },
+  { name: 'no_telepon', label: 'Nomor telepon', type: 'tel', cek: { wajib: true, jenis: 'telepon' } },
+  ...FIELD_PROFIL_DOKTER,
 ];
 
 const FIELD_AKUN_INTERNAL = [
@@ -49,6 +58,7 @@ const FIELD_UBAH_DOKTER = [
   { name: 'nama_lengkap', label: 'Nama lengkap & gelar', span: true, cek: CEK_NAMA },
   { name: 'spesialisasi', label: 'Spesialisasi', type: 'select', options: OPSI_SPESIALISASI, cek: { wajib: true } },
   { name: 'no_telepon', label: 'Nomor telepon', cek: { wajib: true, jenis: 'telepon' } },
+  ...FIELD_PROFIL_DOKTER,
   { name: 'password', label: 'Password baru (opsional)', type: 'password', span: true, cek: CEK_PASSWORD_OPSIONAL },
   { name: 'status_aktif', label: 'Menerima pasien (tampil di jadwal publik)', type: 'checkbox', span: true },
 ];
@@ -145,7 +155,16 @@ function ModalUbah({ data, adminId, onClose }) {
         subtitle={data.email}
         action={simpanDokterAction}
         hidden={{ id: data.fk_dokter_id }}
-        initial={{ nama_lengkap: data.nama_lengkap, spesialisasi: data.spesialisasi, no_telepon: data.telp_dokter, status_aktif: data.status_aktif }}
+        initial={{
+          nama_lengkap: data.nama_lengkap,
+          spesialisasi: data.spesialisasi,
+          no_telepon: data.telp_dokter,
+          status_aktif: data.status_aktif,
+          tahun_pengalaman: data.tahun_pengalaman,
+          tentang: data.tentang,
+          keahlian: data.keahlian,
+          prestasi: data.prestasi,
+        }}
         fields={FIELD_UBAH_DOKTER}
         footerKiri={tombolStatus}
       />

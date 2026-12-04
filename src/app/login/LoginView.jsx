@@ -3,16 +3,18 @@
 // tampilan login + registrasi pasien. pemeriksaan input dilakukan sebelum dikirim ke server action
 import { useState } from 'react';
 import Link from 'next/link';
-import { FiArrowRight } from 'react-icons/fi';
+import { FiArrowLeft, FiArrowRight } from 'react-icons/fi';
 import { loginAction, registerAction } from '@/app/action/auth';
-import { ToothArt } from '@/components/Art';
 import Logo from '@/components/Logo';
 import PasswordInput from '@/components/PasswordInput';
+import Stepper from '@/components/Stepper';
 import { Button, Field, cn } from '@/components/ui';
 import { useForm } from '@/lib/browser/aksi';
 import { ATURAN } from '@/lib/validasi';
+import { CATATAN_NIK } from '@/lib/konstanta';
 
-const ATURAN_DAFTAR = { ...ATURAN.daftar, ...ATURAN.pasien };
+// pemilik akun minimal 17 tahun, jadi aturan tanggal lahir pasien biasa ditimpa
+const ATURAN_DAFTAR = { ...ATURAN.daftar, ...ATURAN.pasien, ...ATURAN.pemilikAkun };
 
 function FormMasuk({ next }) {
   const { errors, kirimForm, saatDiubah, sedangProses } = useForm({
@@ -36,61 +38,109 @@ function FormMasuk({ next }) {
   );
 }
 
+// pendaftaran dibagi 3 langkah supaya form tidak terlalu panjang
+const LANGKAH_DAFTAR = [
+  { label: 'Akun', field: ['nama_lengkap', 'email', 'password', 'password2'] },
+  { label: 'Data diri', field: ['nik', 'tgl_lahir', 'jenis_kelamin', 'no_telepon'] },
+  { label: 'Alamat & alergi', field: ['alamat', 'riwayat_alergi'] },
+];
+
 function FormDaftar() {
-  const { errors, kirimForm, saatDiubah, sedangProses } = useForm({
+  const [langkah, setLangkah] = useState(0);
+  const { errors, kirimForm, saatDiubah, periksaLangkah, sedangProses } = useForm({
     aturan: ATURAN_DAFTAR,
     kirim: (data) => registerAction(data),
+    // bila masih ada yang salah, buka langkah pertama yang berisi kesalahan
+    saatTidakValid: (salah) => {
+      const indeks = LANGKAH_DAFTAR.findIndex((l) => l.field.some((f) => salah[f]));
+      if (indeks >= 0) setLangkah(indeks);
+    },
   });
   let teks = 'Daftar & masuk';
   if (sedangProses) teks = 'Memproses…';
+  const terakhir = langkah === LANGKAH_DAFTAR.length - 1;
+
+  const lanjut = (e) => {
+    const form = e.currentTarget.form;
+    if (periksaLangkah(form, LANGKAH_DAFTAR[langkah].field)) setLangkah(langkah + 1);
+  };
+
+  // semua langkah tetap ada di dalam form (hanya disembunyikan) supaya isiannya ikut terkirim
+  const kelasLangkah = (i) => cn('grid gap-4 sm:grid-cols-2', langkah !== i && 'hidden', langkah === i && 'animate-fade-in');
+
   return (
-    <form onSubmit={kirimForm} onChange={saatDiubah} noValidate className="animate-fade-in grid gap-4 sm:grid-cols-2">
-      <Field label="Nama lengkap" error={errors.nama_lengkap} className="sm:col-span-2">
-        <input name="nama_lengkap" className="input" maxLength={120} placeholder="Sesuai KTP" />
-      </Field>
-      <Field label="Email pribadi" error={errors.email} className="sm:col-span-2">
-        <input name="email" type="email" className="input" placeholder="nama@gmail.com" autoComplete="email" />
-      </Field>
-      <Field label="Password" error={errors.password} hint="Minimal 8 karakter.">
-        <PasswordInput name="password" autoComplete="new-password" />
-      </Field>
-      <Field label="Ulangi password" error={errors.password2}>
-        <PasswordInput name="password2" autoComplete="new-password" />
-      </Field>
-      <Field label="NIK" error={errors.nik} hint="16 digit sesuai KTP.">
-        <input name="nik" className="input" inputMode="numeric" maxLength={16} />
-      </Field>
-      <Field label="Tanggal lahir" error={errors.tgl_lahir}>
-        <input name="tgl_lahir" type="date" className="input" />
-      </Field>
-      <Field label="Jenis kelamin" error={errors.jenis_kelamin}>
-        <select name="jenis_kelamin" className="input" defaultValue="">
-          <option value="" disabled>
-            Pilih
-          </option>
-          <option value="L">Laki-laki</option>
-          <option value="P">Perempuan</option>
-        </select>
-      </Field>
-      <Field label="Nomor telepon" error={errors.no_telepon}>
-        <input name="no_telepon" type="tel" className="input" placeholder="08xxxxxxxxxx" />
-      </Field>
-      <Field label="Alamat" error={errors.alamat} className="sm:col-span-2">
-        <input name="alamat" className="input" />
-      </Field>
-      <Field label="Riwayat alergi obat" error={errors.riwayat_alergi} className="sm:col-span-2" hint="Kosongkan bila tidak ada.">
-        <input name="riwayat_alergi" className="input" placeholder="Contoh: Amoxicillin (ruam kulit)" />
-      </Field>
-      <Button type="submit" className="mt-2 w-full sm:col-span-2" disabled={sedangProses}>
-        {teks}
-      </Button>
+    <form onSubmit={kirimForm} onChange={saatDiubah} noValidate>
+      <Stepper langkah={LANGKAH_DAFTAR.map((l) => l.label)} aktif={langkah} className="mb-6" />
+
+      <div className={kelasLangkah(0)}>
+        <Field label="Nama lengkap" error={errors.nama_lengkap} className="sm:col-span-2">
+          <input name="nama_lengkap" className="input" maxLength={120} placeholder="Sesuai KTP" />
+        </Field>
+        <Field label="Email pribadi" error={errors.email} className="sm:col-span-2">
+          <input name="email" type="email" className="input" placeholder="nama@gmail.com" autoComplete="email" />
+        </Field>
+        <Field label="Password" error={errors.password} hint="Minimal 8 karakter.">
+          <PasswordInput name="password" autoComplete="new-password" />
+        </Field>
+        <Field label="Ulangi password" error={errors.password2}>
+          <PasswordInput name="password2" autoComplete="new-password" />
+        </Field>
+      </div>
+
+      <div className={kelasLangkah(1)}>
+        <Field label="NIK" error={errors.nik} hint={CATATAN_NIK} className="sm:col-span-2">
+          <input name="nik" className="input" inputMode="numeric" maxLength={16} placeholder="16 digit sesuai KTP" />
+        </Field>
+        <Field label="Tanggal lahir" error={errors.tgl_lahir} hint="Pemilik akun minimal 17 tahun.">
+          <input name="tgl_lahir" type="date" className="input" />
+        </Field>
+        <Field label="Jenis kelamin" error={errors.jenis_kelamin}>
+          <select name="jenis_kelamin" className="input" defaultValue="">
+            <option value="" disabled>
+              Pilih
+            </option>
+            <option value="L">Laki-laki</option>
+            <option value="P">Perempuan</option>
+          </select>
+        </Field>
+        <Field label="Nomor telepon" error={errors.no_telepon} className="sm:col-span-2">
+          <input name="no_telepon" type="tel" className="input" placeholder="08xxxxxxxxxx" />
+        </Field>
+      </div>
+
+      <div className={kelasLangkah(2)}>
+        <Field label="Alamat" error={errors.alamat} className="sm:col-span-2">
+          <input name="alamat" className="input" placeholder="Nama jalan, nomor rumah, kota" />
+        </Field>
+        <Field label="Riwayat alergi obat" error={errors.riwayat_alergi} className="sm:col-span-2" hint="Kosongkan bila tidak ada.">
+          <input name="riwayat_alergi" className="input" placeholder="Contoh: Amoxicillin (ruam kulit)" />
+        </Field>
+      </div>
+
+      <div className="mt-6 flex gap-2.5">
+        {langkah > 0 && (
+          <Button variant="kaca" className="flex-1" onClick={() => setLangkah(langkah - 1)}>
+            <FiArrowLeft /> Kembali
+          </Button>
+        )}
+        {!terakhir && (
+          <Button className="flex-1" onClick={lanjut}>
+            Lanjut <FiArrowRight />
+          </Button>
+        )}
+        {terakhir && (
+          <Button type="submit" className="flex-1" disabled={sedangProses}>
+            {teks}
+          </Button>
+        )}
+      </div>
     </form>
   );
 }
 
 const TAB = [
   { kunci: 'masuk', label: 'Masuk', judul: 'Masuk ke Dental Sintara', sub: 'Satu halaman login untuk pasien, admin, resepsionis, dan dokter.' },
-  { kunci: 'daftar', label: 'Daftar pasien', judul: 'Daftar akun pasien', sub: 'Lengkapi data diri sesuai KTP. Nomor rekam medis dibuat otomatis.' },
+  { kunci: 'daftar', label: 'Daftar pasien', judul: 'Daftar akun pasien', sub: 'Tiga langkah singkat. Nomor rekam medis dibuat otomatis.' },
 ];
 
 export default function LoginView({ tabAwal, next }) {

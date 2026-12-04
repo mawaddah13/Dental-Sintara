@@ -138,7 +138,7 @@ export default function WalkInView({ hariIni, sesi }) {
   return (
     <>
       <PageHeader title="Daftar pasien walk-in" subtitle={`Pasien datang langsung, ${tanggalHari(hariIni)}. Nomor antrean terbit otomatis.`} />
-      <form onSubmit={kirimForm} onChange={saatDiubah} noValidate className="grid items-start gap-5 xl:grid-cols-[1.3fr_1fr]">
+      <form onSubmit={kirimForm} onChange={saatDiubah} noValidate className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <Card>
           <CardHead title="Data pasien">
             <div className="relative grid grid-cols-2 rounded-full bg-navy/6 p-1" role="tablist">

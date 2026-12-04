@@ -1,9 +1,9 @@
 'use server';
 
-// server action admin: akun & dokter, jadwal, layanan, obat
+// server action admin: akun & dokter, verifikasi pasien, jadwal, layanan, obat
 import { formKeObjek, jalankanAksi } from '@/lib/respon';
 import { wajibRole } from '@/lib/sesi';
-import { buatAkunInternal, buatDokter, hapusAkun, ubahAkun, ubahDokter, ubahStatusAkun } from '@/lib/proses/akun';
+import { buatAkunInternal, buatDokter, hapusAkun, ubahAkun, ubahDokter, ubahIdentitasPasien, ubahStatusAkun, verifikasiPasien } from '@/lib/proses/akun';
 import { hapusJadwal, hapusLayanan, hapusObat, simpanJadwal, simpanLayanan, simpanObat } from '@/lib/proses/master';
 
 function idDariForm(formData) {
@@ -91,5 +91,20 @@ export async function hapusObatAction(id) {
   return jalankanAksi(async () => {
     await wajibRole('admin');
     return hapusObat(Number(id));
+  });
+}
+/* verifikasi identitas pasien */
+
+export async function verifikasiPasienAction(id) {
+  return jalankanAksi(async () => {
+    const sesi = await wajibRole('admin');
+    return verifikasiPasien(sesi.uid, Number(id));
+  });
+}
+
+export async function ubahIdentitasPasienAction(formData) {
+  return jalankanAksi(async () => {
+    await wajibRole('admin');
+    return ubahIdentitasPasien(idDariForm(formData), formKeObjek(formData, ['konfirmasi']));
   });
 }

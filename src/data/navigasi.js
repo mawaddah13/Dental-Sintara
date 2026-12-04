@@ -12,6 +12,7 @@ import {
   FiPackage,
   FiShoppingBag,
   FiUser,
+  FiUserCheck,
   FiUserPlus,
   FiUsers,
 } from 'react-icons/fi';
@@ -19,7 +20,7 @@ import {
 export const PUBLIC_LINKS = [
   { href: '/', label: 'Beranda' },
   { href: '/#layanan', label: 'Layanan' },
-  { href: '/#dokter', label: 'Dokter & Jadwal' },
+  { href: '/#dokter', label: 'Dokter' },
   { href: '/obat', label: 'Apotek' },
   { href: '/#kontak', label: 'Kontak' },
 ];
@@ -34,7 +35,7 @@ export const ROLE_LABEL = {
 export const SIDEBAR_MENU = {
   pasien: [
     { href: '/akun', label: 'Data Pribadi', icon: FiUser },
-    { href: '/akun/jadwal', label: 'Jadwal & Antrean', icon: FiCalendar },
+    { href: '/akun/jadwal', label: 'Janji Temu Saya', icon: FiCalendar },
     { href: '/akun/riwayat', label: 'Riwayat Konsul', icon: FiFileText },
     { href: '/akun/pembelian', label: 'Pembelian Obat', icon: FiShoppingBag },
   ],
@@ -53,6 +54,7 @@ export const SIDEBAR_MENU = {
   admin: [
     { href: '/dashboard/admin', label: 'Laporan Ringkasan', icon: FiBarChart2 },
     { href: '/dashboard/admin/pengguna', label: 'Pengguna & Dokter', icon: FiUsers },
+    { href: '/dashboard/admin/pasien', label: 'Verifikasi Pasien', icon: FiUserCheck },
     { href: '/dashboard/admin/jadwal', label: 'Jadwal Layanan', icon: FiCalendar },
     { href: '/dashboard/admin/layanan', label: 'Layanan Gigi', icon: FiLayers },
     { href: '/dashboard/admin/obat', label: 'Master Obat', icon: FiPackage },
@@ -78,6 +80,11 @@ export function menuAktif(menu, pathname) {
 
 // pilihan urutan (dropdown urutkan) per daftar
 export const URUTAN = {
+  pasien: [
+    { value: 'belum', label: 'Belum verifikasi dulu' },
+    { value: 'terbaru', label: 'Terdaftar terbaru' },
+    { value: 'nama', label: 'Nama pasien' },
+  ],
   kunjungan: [
     { value: 'terbaru', label: 'Tanggal terbaru' },
     { value: 'terlama', label: 'Tanggal terlama' },

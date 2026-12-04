@@ -32,9 +32,31 @@ export async function ambilStatistikPublik() {
 const URUT_DOKTER = { kode: 'd.kode_dokter', nama: 'd.nama_dokter', spesialisasi: 'd.spesialisasi, d.nama_dokter' };
 
 /** dokter aktif + jadwal aktif + sisa kuota pada tanggal praktik terdekat */
+/**
+ * alamat foto dokter di folder public/images/dokter.
+ * nama file = bagian email sebelum @ tanpa titik, contoh drg.hanni@dentalsintara.id -> drghanni.png
+ */
+function fotoDokter(email) {
+  const nama = email.split('@')[0].replaceAll('.', '');
+  return `/images/dokter/${nama}.png`;
+}
+
+/** profil publik satu dokter aktif (halaman profil dokter) */
+export async function ambilProfilDokter(id) {
+  const d = await satu(
+    `SELECT d.id, d.nama_dokter, d.spesialisasi, d.tahun_pengalaman, d.tentang, d.keahlian, d.prestasi, u.email
+       FROM dokter d JOIN users u ON u.id = d.fk_user_id AND u.status_akun = 'active'
+      WHERE d.id = $1 AND d.status_aktif`,
+    [id],
+  );
+  if (!d) return null;
+  const { email, ...profil } = d;
+  return { ...profil, foto: fotoDokter(email) };
+}
+
 export async function ambilDokterDenganJadwal({ spesialisasi = '', hari = '', q = '', urut = 'kode' } = {}) {
   const dokter = await banyak(
-    `SELECT d.id, d.kode_dokter, d.nama_dokter, d.spesialisasi
+    `SELECT d.id, d.kode_dokter, d.nama_dokter, d.spesialisasi, u.email
        FROM dokter d JOIN users u ON u.id = d.fk_user_id AND u.status_akun = 'active'
       WHERE d.status_aktif
         AND ($1::TEXT = '' OR d.spesialisasi = $1)
@@ -56,7 +78,8 @@ export async function ambilDokterDenganJadwal({ spesialisasi = '', hari = '', q 
       ORDER BY ARRAY_POSITION($1::TEXT[], j.hari_praktik), j.jam_mulai`,
     [HARI, dokter.map((d) => d.id)],
   );
-  return dokter.map((d) => ({ ...d, jadwal: jadwal.filter((j) => j.fk_dokter_id === d.id) }));
+  // email hanya dipakai untuk nama file foto, tidak ikut dikirim ke halaman publik
+  return dokter.map(({ email, ...d }) => ({ ...d, foto: fotoDokter(email), jadwal: jadwal.filter((j) => j.fk_dokter_id === d.id) }));
 }
 
 /**
@@ -128,14 +151,15 @@ const URUT_KUNJUNGAN = {
 };
 
 /** daftar kunjungan + kolom bisa_batal_mandiri (br-05: pending, atau terjadwal & minimal 24 jam lagi) */
-export async function daftarKunjungan({ pasienId = null, dokterId = null, dari = null, sampai = null, status = null, tanggal = null, q = '', urut = 'terbaru', limit = 300 } = {}) {
+export async function daftarKunjungan({ pasienId = null, milikUserId = null, dokterId = null, dari = null, sampai = null, status = null, tanggal = null, q = '', urut = 'terbaru', limit = 300 } = {}) {
   return banyak(
     `SELECT k.id, k.kode_kunjungan, k.tanggal_kunjungan, k.nomor_antrean, k.keluhan, k.alasan_batal,
             k.status_kunjungan, k.jenis_kunjungan,
             COALESCE(j.hari_praktik, k.hari_praktik) AS hari_praktik, COALESCE(j.jam_mulai, k.jam_mulai) AS jam_mulai,
             COALESCE(j.jam_selesai, k.jam_selesai) AS jam_selesai,
             d.id AS fk_dokter_id, d.nama_dokter, d.spesialisasi,
-            ps.id AS fk_pasien_id, ps.nama_pasien, ps.no_rekam_medis, ps.no_telepon, ps.riwayat_alergi,
+            ps.id AS fk_pasien_id, ps.nama_pasien, ps.no_rekam_medis, ps.no_telepon, ps.riwayat_alergi, ps.status_verifikasi,
+            (ps.fk_user_id IS NOT NULL AND ps.fk_user_id = $9) AS untuk_diri_sendiri,
             (k.status_kunjungan = 'pending'
               OR (k.status_kunjungan = 'terjadwal'
                   AND (k.tanggal_kunjungan + COALESCE(j.jam_mulai, k.jam_mulai))::TIMESTAMPTZ - NOW() >= INTERVAL '24 hours')) AS bisa_batal_mandiri
@@ -144,6 +168,7 @@ export async function daftarKunjungan({ pasienId = null, dokterId = null, dari =
        JOIN dokter d ON d.id = k.fk_dokter_id
        JOIN pasien ps ON ps.id = k.fk_pasien_id
       WHERE ($1::INTEGER IS NULL OR k.fk_pasien_id = $1)
+        AND ($9::INTEGER IS NULL OR k.fk_didaftarkan_oleh = $9 OR ps.fk_user_id = $9)
         AND ($2::INTEGER IS NULL OR k.fk_dokter_id = $2)
         AND ($3::DATE IS NULL OR k.tanggal_kunjungan >= $3)
         AND ($4::DATE IS NULL OR k.tanggal_kunjungan <= $4)
@@ -153,7 +178,7 @@ export async function daftarKunjungan({ pasienId = null, dokterId = null, dari =
              OR k.kode_kunjungan = UPPER($7) OR d.nama_dokter ILIKE '%' || $7 || '%')
       ORDER BY ${urutanSql(urut, URUT_KUNJUNGAN, 'terbaru')}
       LIMIT $8`,
-    [pasienId, dokterId, dari, sampai, status, tanggal, q.trim(), limit],
+    [pasienId, dokterId, dari, sampai, status, tanggal, q.trim(), limit, milikUserId],
   );
 }
 
@@ -279,7 +304,7 @@ export async function ambilJadwalDokter(dokterId) {
 export async function ambilProfilPasien(userId) {
   return satu(
     `SELECT p.id, p.no_rekam_medis, TRIM(p.nik) AS nik, p.nama_pasien, p.tgl_lahir, p.jenis_kelamin, p.no_telepon,
-            p.alamat, COALESCE(p.riwayat_alergi, 'Tidak ada') AS riwayat_alergi, p.created_at, u.email,
+            p.alamat, COALESCE(p.riwayat_alergi, 'Tidak ada') AS riwayat_alergi, p.status_verifikasi, p.created_at, u.email,
             (SELECT COUNT(*) FROM kunjungan k WHERE k.fk_pasien_id = p.id AND k.status_kunjungan = 'selesai')::INT AS total_selesai,
             (SELECT COUNT(*) FROM kunjungan k WHERE k.fk_pasien_id = p.id AND k.status_kunjungan = ANY($2::TEXT[]))::INT AS total_aktif
        FROM pasien p JOIN users u ON u.id = p.fk_user_id WHERE p.fk_user_id = $1`,
@@ -290,7 +315,7 @@ export async function ambilProfilPasien(userId) {
 export async function cariPasien(q) {
   if (!q || q.trim().length < 2) return [];
   return banyak(
-    `SELECT id, no_rekam_medis, TRIM(nik) AS nik, nama_pasien, tgl_lahir, no_telepon, riwayat_alergi
+    `SELECT id, no_rekam_medis, TRIM(nik) AS nik, nama_pasien, tgl_lahir, no_telepon, riwayat_alergi, status_verifikasi
        FROM pasien
       WHERE no_rekam_medis = UPPER($1::TEXT) OR nik = $1::TEXT OR nama_pasien ILIKE '%' || $1::TEXT || '%'
       ORDER BY nama_pasien LIMIT 10`,
@@ -348,6 +373,7 @@ export async function daftarPengguna({ role = '', status = '', q = '', urut = 'r
   return banyak(
     `SELECT u.id, u.nama_lengkap, u.email, u.role, u.status_akun, u.created_at,
             d.id AS fk_dokter_id, d.kode_dokter, d.spesialisasi, d.no_telepon AS telp_dokter, d.status_aktif,
+            d.tahun_pengalaman, d.tentang, d.keahlian, d.prestasi,
             p.no_rekam_medis,
             (COALESCE((SELECT COUNT(*) FROM kunjungan k WHERE k.fk_pasien_id = p.id AND k.status_kunjungan = ANY($4::TEXT[])), 0)
              + COALESCE((SELECT COUNT(*) FROM transaksi_obat t WHERE t.fk_pasien_id = p.id AND t.status_transaksi = ANY($5::TEXT[])), 0)
@@ -367,6 +393,29 @@ export async function ambilKodeDokterBerikut() {
     `SELECT 'DOK-DS-' || LPAD((COALESCE(MAX(SUBSTRING(kode_dokter FROM '([0-9]+)$')::INT), 0) + 1)::TEXT, 2, '0') AS kode FROM dokter`,
   );
   return row.kode;
+}
+
+const URUT_PASIEN = {
+  belum: "p.status_verifikasi = 'TERVERIFIKASI', p.created_at DESC",
+  terbaru: 'p.created_at DESC',
+  nama: 'p.nama_pasien',
+};
+
+/** semua pasien (punya akun maupun tidak) untuk halaman verifikasi admin */
+export async function daftarPasienAdmin({ q = '', status = '', urut = 'belum' } = {}) {
+  return banyak(
+    `SELECT p.id, p.no_rekam_medis, TRIM(p.nik) AS nik, p.nama_pasien, p.tgl_lahir, p.no_telepon, p.status_verifikasi,
+            p.diverifikasi_pada, v.nama_lengkap AS diverifikasi_oleh, u.email,
+            (SELECT COUNT(*) FROM kunjungan k WHERE k.fk_pasien_id = p.id AND k.status_kunjungan <> 'batal')::INT AS jumlah_kunjungan
+       FROM pasien p
+       LEFT JOIN users u ON u.id = p.fk_user_id
+       LEFT JOIN users v ON v.id = p.fk_diverifikasi_oleh
+      WHERE ($1::TEXT = '' OR p.nama_pasien ILIKE '%' || $1 || '%' OR p.nik = $1 OR p.no_rekam_medis = UPPER($1))
+        AND ($2::TEXT = '' OR p.status_verifikasi = $2)
+      ORDER BY ${urutanSql(urut, URUT_PASIEN, 'belum')}
+      LIMIT 300`,
+    [q.trim(), status],
+  );
 }
 
 export async function daftarPasienWalkIn() {

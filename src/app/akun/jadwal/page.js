@@ -1,12 +1,12 @@
-// jadwal & antrean pasien: form booking, kunjungan aktif, riwayat kunjungan
+// janji temu pasien: form booking (diri sendiri / orang lain), kunjungan aktif, riwayat kunjungan
 import JadwalSayaView from './JadwalSayaView';
-import { ambilSesi, idPasien } from '@/lib/sesi';
+import { ambilSesi } from '@/lib/sesi';
 import { KUNJUNGAN_AKTIF, STATUS_KUNJUNGAN } from '@/lib/konstanta';
 import { URUTAN } from '@/data/navigasi';
 import { nilaiOpsi, pilihanUrl, tanggalUrl } from '@/lib/filter';
-import { ambilDokterDenganJadwal, ambilHariIni, daftarKunjungan } from '@/lib/query';
+import { ambilDokterDenganJadwal, ambilHariIni, ambilProfilPasien, daftarKunjungan } from '@/lib/query';
 
-export const metadata = { title: 'Jadwal & Antrean Saya' };
+export const metadata = { title: 'Janji Temu Saya' };
 
 export default async function JadwalSayaPage({ searchParams }) {
   const sp = await searchParams;
@@ -17,13 +17,28 @@ export default async function JadwalSayaPage({ searchParams }) {
     urut: pilihanUrl(sp.urut, nilaiOpsi(URUTAN.kunjungan), 'terbaru'),
   };
   const sesi = await ambilSesi();
-  const pasienId = await idPasien(sesi.uid);
-  const [dokter, hariIni, riwayat, semua] = await Promise.all([
+  // janji temu milik akun: untuk diri sendiri atau yang didaftarkan akun ini untuk orang lain
+  const [dokter, hariIni, profil, riwayat, semua] = await Promise.all([
     ambilDokterDenganJadwal(),
     ambilHariIni(),
-    daftarKunjungan({ pasienId, ...filter }),
-    daftarKunjungan({ pasienId, urut: 'terlama' }),
+    ambilProfilPasien(sesi.uid),
+    daftarKunjungan({ milikUserId: sesi.uid, ...filter }),
+    daftarKunjungan({ milikUserId: sesi.uid, urut: 'terlama' }),
   ]);
+  // biodata pemilik akun untuk mengisi otomatis form "diri sendiri"
+  let biodata = null;
+  if (profil) {
+    biodata = {
+      nama_pasien: profil.nama_pasien,
+      nik: profil.nik,
+      tgl_lahir: profil.tgl_lahir,
+      jenis_kelamin: profil.jenis_kelamin,
+      no_telepon: profil.no_telepon,
+      alamat: profil.alamat,
+      riwayat_alergi: profil.riwayat_alergi,
+      status_verifikasi: profil.status_verifikasi,
+    };
+  }
   let dokterAwal = null;
   if (Number(sp.dokter) > 0) dokterAwal = Number(sp.dokter);
 
@@ -32,6 +47,7 @@ export default async function JadwalSayaPage({ searchParams }) {
       filter={filter}
       hariIni={hariIni}
       dokterAwal={dokterAwal}
+      biodata={biodata}
       dokter={dokter.map((d) => ({
         id: d.id,
         nama_dokter: d.nama_dokter,

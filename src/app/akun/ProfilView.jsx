@@ -4,12 +4,13 @@
 import { useState } from 'react';
 import { FiAlertTriangle, FiCalendar, FiCheckCircle, FiFileText, FiHash } from 'react-icons/fi';
 import { simpanProfilAction } from '@/app/action/pasien';
-import { AlergiAlert, Button, Card, CardHead, Field, Kpi, PageHeader } from '@/components/ui';
+import { AlergiAlert, Button, Card, CardHead, Field, Kpi, PageHeader, StatusVerifikasi, cn } from '@/components/ui';
 import { useForm } from '@/lib/browser/aksi';
 import { ATURAN } from '@/lib/validasi';
+import { CATATAN_NIK } from '@/lib/konstanta';
 import { umur } from '@/lib/format';
 
-const ATURAN_PROFIL = { nama_pasien: { label: 'Nama lengkap', wajib: true, min: 3, maks: 120 }, ...ATURAN.pasien };
+const ATURAN_PROFIL = { nama_pasien: { label: 'Nama lengkap', wajib: true, min: 3, maks: 120 }, ...ATURAN.pasien, ...ATURAN.pemilikAkun };
 
 export default function ProfilView({ pasien: p }) {
   const [tglLahir, setTglLahir] = useState(p.tgl_lahir || '');
@@ -22,6 +23,15 @@ export default function ProfilView({ pasien: p }) {
 
   let teksUsia = '–';
   if (tglLahir) teksUsia = umur(tglLahir);
+
+  // nik & nama yang sudah dicocokkan dengan ktp dikunci, perbaikannya lewat admin
+  const terverifikasi = p.status_verifikasi === 'TERVERIFIKASI';
+  let petunjukNik = CATATAN_NIK;
+  let kelasKunci = '';
+  if (terverifikasi) {
+    petunjukNik = 'Sudah dicocokkan dengan KTP. Hubungi admin klinik bila perlu perbaikan.';
+    kelasKunci = 'cursor-not-allowed bg-navy/5 text-teks-sedang';
+  }
 
   return (
     <>
@@ -41,13 +51,16 @@ export default function ProfilView({ pasien: p }) {
       />
 
       <Card as="form" id="biodata" onSubmit={kirimForm} onChange={saatDiubah} noValidate className="scroll-mt-6">
-        <CardHead title="Biodata pasien" subtitle={`Email login: ${p.email}`} />
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <CardHead title="Biodata pasien" subtitle={`Email login: ${p.email}`} />
+          <StatusVerifikasi status={p.status_verifikasi} />
+        </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Nama lengkap" error={errors.nama_pasien} className="sm:col-span-2">
-            <input name="nama_pasien" className="input" defaultValue={p.nama_pasien} />
+            <input name="nama_pasien" className={cn('input', kelasKunci)} defaultValue={p.nama_pasien} readOnly={terverifikasi} />
           </Field>
-          <Field label="NIK" error={errors.nik}>
-            <input name="nik" className="input" inputMode="numeric" defaultValue={p.nik} maxLength={16} />
+          <Field label="NIK" error={errors.nik} hint={petunjukNik}>
+            <input name="nik" className={cn('input', kelasKunci)} inputMode="numeric" defaultValue={p.nik} maxLength={16} readOnly={terverifikasi} />
           </Field>
           <Field label="Jenis kelamin" error={errors.jenis_kelamin}>
             <select name="jenis_kelamin" className="input" defaultValue={p.jenis_kelamin}>

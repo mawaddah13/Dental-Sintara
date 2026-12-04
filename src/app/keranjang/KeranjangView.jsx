@@ -79,7 +79,7 @@ export default function KeranjangView() {
 
       {keranjang.items.length === 0 && <KeranjangKosong />}
       {keranjang.items.length > 0 && (
-        <div className="grid items-start gap-5 lg:grid-cols-[1fr_360px]">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
           <Card>
             {keranjang.dariResep && keranjang.kode_kunjungan && (
               <div className="mb-2 flex gap-3 rounded-2xl border border-biru/20 bg-biru/7 p-3.5 text-sm text-biru-hover">

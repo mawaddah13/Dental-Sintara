@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { FiMenu, FiShoppingBag, FiX } from 'react-icons/fi';
+import { FiMenu, FiShoppingBag, FiUser, FiX } from 'react-icons/fi';
 import Logo from './Logo';
 import { Button, cn } from './ui';
 import { PUBLIC_LINKS } from '@/data/navigasi';
@@ -18,16 +18,23 @@ function TombolPasien({ jumlah }) {
       <Link
         href="/keranjang"
         aria-label={`Keranjang (${jumlah} item)`}
-        className="relative grid size-11 place-items-center rounded-full border border-white bg-white/80 text-navy shadow-[0_8px_20px_-12px_rgba(20,72,184,0.5)] hover:-translate-y-0.5 hover:bg-white"
+        className="relative grid size-10 place-items-center rounded-full border border-white bg-white/80 sm:size-11 text-navy shadow-[0_8px_20px_-12px_rgba(20,72,184,0.5)] hover:-translate-y-0.5 hover:bg-white"
       >
         <FiShoppingBag size={18} />
         {jumlah > 0 && (
           <b className="animate-pop-in absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-biru px-1 text-[11px] text-white">{jumlah}</b>
         )}
       </Link>
-      <Button href="/akun" className="max-sm:h-10 max-sm:px-4">
+      <Button href="/akun" className="max-sm:hidden">
         Akun Saya
       </Button>
+      <Link
+        href="/akun"
+        aria-label="Akun Saya"
+        className="grid size-10 place-items-center rounded-full bg-navy text-white shadow-[0_10px_24px_-10px_rgba(11,42,91,0.75)] sm:hidden"
+      >
+        <FiUser size={17} />
+      </Link>
     </>
   );
 }
@@ -35,11 +42,8 @@ function TombolPasien({ jumlah }) {
 function TombolTamu() {
   return (
     <>
-      <Button href="/login" variant="hantu" className="hidden sm:inline-flex">
+      <Button href="/login" className="max-sm:h-10 max-sm:px-4">
         Masuk
-      </Button>
-      <Button href="/login?next=/akun/jadwal" className="max-sm:h-10 max-sm:px-4">
-        Booking Jadwal
       </Button>
     </>
   );
@@ -159,9 +163,23 @@ export default function Navbar({ isPasien }) {
 
   return (
     <div className="sticky top-3 z-40 px-3 pt-3 md:px-5">
-      <nav className="glass-pekat relative mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-3 rounded-full pr-2 pl-4 md:pl-6" aria-label="Navigasi utama">
-        <div onClick={(e) => tanganiKlik(e, '/')}>
-          <Logo textClassName="[&_small]:hidden sm:[&_small]:block" />
+      {/* hp: hamburger kiri, logo tengah, tombol kanan. layar lebar: logo kiri, menu tengah, tombol kanan */}
+      <nav
+        className="glass-pekat relative mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-2 rounded-full px-2 lg:gap-3 lg:pr-2 lg:pl-6"
+        aria-label="Navigasi utama"
+      >
+        <button
+          onClick={() => setTerbuka(!terbuka)}
+          className="grid size-10 shrink-0 place-items-center rounded-full border border-white bg-white/80 text-navy lg:hidden"
+          aria-label={labelMenu}
+          aria-expanded={terbuka}
+        >
+          <IkonMenu />
+        </button>
+
+        {/* di hp logo diletakkan tepat di tengah navbar, tidak terdorong lebar tombol kiri/kanan */}
+        <div onClick={(e) => tanganiKlik(e, '/')} className="absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0">
+          <Logo textClassName="max-[359px]:hidden [&_small]:hidden xl:[&_small]:block" />
         </div>
 
         <ul className="hidden items-center gap-1 lg:flex">
@@ -179,17 +197,9 @@ export default function Navbar({ isPasien }) {
           ))}
         </ul>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {isPasien && <TombolPasien jumlah={jumlah} />}
           {!isPasien && <TombolTamu />}
-          <button
-            onClick={() => setTerbuka(!terbuka)}
-            className="grid size-10 place-items-center rounded-full border border-white bg-white/80 text-navy lg:hidden"
-            aria-label={labelMenu}
-            aria-expanded={terbuka}
-          >
-            <IkonMenu />
-          </button>
         </div>
 
         {terbuka && (

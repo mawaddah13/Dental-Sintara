@@ -1,6 +1,6 @@
 // tampilan direktori dokter & jadwal praktik
 import { FiUserX } from 'react-icons/fi';
-import DoctorCard from '@/components/DoctorCard';
+import DaftarDokter from '@/components/DaftarDokter';
 import FilterBar from '@/components/FilterBar';
 import { Card, Empty } from '@/components/ui';
 import { HARI, SPESIALISASI } from '@/lib/konstanta';
@@ -12,7 +12,7 @@ export default function JadwalDokterView({ filter, dokter }) {
   return (
     <div className="mx-auto max-w-[1200px] px-5">
       <header className="pt-12 pb-7">
-        <h1 className="text-[34px] font-extrabold tracking-[-0.04em] md:text-[56px]">Dokter & jadwal praktik</h1>
+        <h1 className="text-[34px] font-extrabold tracking-[-0.04em] md:text-[56px]">Dokter kami</h1>
         <p className="mt-2.5 max-w-[600px] text-teks-sedang">
           Cari dokter gigi berdasarkan spesialisasi atau hari praktik. Sisa kuota ditampilkan untuk tanggal praktik terdekat.
         </p>
@@ -37,11 +37,8 @@ export default function JadwalDokterView({ filter, dokter }) {
         </Card>
       )}
       {dokter.length > 0 && <p className="mb-3.5 text-[13px] text-teks-pudar">{dokter.length} dokter ditemukan</p>}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {dokter.map((d, i) => (
-          <DoctorCard key={d.id} dokter={d} index={i} />
-        ))}
-      </div>
+      {/* key mengikuti filter supaya jumlah tampil kembali ke awal setiap filter berubah */}
+      <DaftarDokter key={JSON.stringify(filter)} dokter={dokter} />
     </div>
   );
 }

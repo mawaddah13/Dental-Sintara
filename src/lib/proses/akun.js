@@ -5,35 +5,22 @@ import { DOMAIN_RESMI, KUNJUNGAN_AKTIF, SPESIALISASI, TRANSAKSI_AKTIF } from '..
 import { halamanAwal } from '../token';
 import {
   ErrorAplikasi,
+  PESAN_USIA_AKUN,
+  USIA_MIN_AKUN,
   booleanBawaan,
+  nilaiBoolean,
   opsiTeks,
+  wajibBulat,
+  wajibDataPasien,
   wajibEmail,
   wajibNik,
   wajibPassword,
   wajibPilihan,
-  wajibTanggal,
   wajibTelepon,
   wajibTeks,
 } from '../validasi';
 
 const PUTARAN_HASH = 10;
-
-function dataPasien(b, fieldNama) {
-  const tglLahir = wajibTanggal(b.tgl_lahir, 'Tanggal lahir');
-  if (tglLahir > new Date().toISOString().slice(0, 10)) throw new ErrorAplikasi('Tanggal lahir tidak boleh melebihi hari ini.');
-  const batasMin = new Date();
-  batasMin.setMonth(batasMin.getMonth() - 6);
-  if (tglLahir > batasMin.toISOString().slice(0, 10)) throw new ErrorAplikasi('Pasien minimal berusia 6 bulan.');
-  return {
-    nama: wajibTeks(b[fieldNama], 'Nama lengkap', { min: 3, maks: 120 }),
-    nik: wajibNik(b.nik),
-    tglLahir,
-    jk: wajibPilihan(b.jenis_kelamin, 'Jenis kelamin', ['L', 'P']),
-    telp: wajibTelepon(b.no_telepon),
-    alamat: wajibTeks(b.alamat, 'Alamat', { min: 5, maks: 500 }),
-    alergi: opsiTeks(b.riwayat_alergi, 500) || 'Tidak ada',
-  };
-}
 
 /** br-01: registrasi mandiri hanya untuk pasien dengan email umum */
 export async function daftarPasien(b) {
@@ -41,12 +28,10 @@ export async function daftarPasien(b) {
   if (email.endsWith(DOMAIN_RESMI)) throw new ErrorAplikasi(`Email ${DOMAIN_RESMI} khusus akun internal klinik. Gunakan email pribadi Anda.`);
   const password = wajibPassword(b.password);
   if (b.password2 !== undefined && b.password2 !== password) throw new ErrorAplikasi('Konfirmasi password belum sama.');
-  const p = dataPasien(b, 'nama_lengkap');
+  const p = wajibDataPasien(b, { fieldNama: 'nama_lengkap', usiaMin: USIA_MIN_AKUN, pesanUsia: PESAN_USIA_AKUN });
   const hash = await bcrypt.hash(password, PUTARAN_HASH);
 
   return transaksiDb(async (c) => {
-    const { rowCount } = await c.query(`SELECT 1 FROM users WHERE email = $1`, [email]);
-    if (rowCount > 0) throw new ErrorAplikasi('Email sudah terdaftar. Silakan masuk atau gunakan email lain.', 409);
     const { rows } = await c.query(
       `INSERT INTO users (nama_lengkap, email, password_hash, role) VALUES ($1, $2, $3, 'pasien')
        RETURNING id, nama_lengkap, email, role`,
@@ -83,17 +68,59 @@ export async function masuk(b) {
 }
 
 export async function simpanProfilPasien(userId, b) {
-  const p = dataPasien(b, 'nama_pasien');
+  const p = wajibDataPasien(b, { fieldNama: 'nama_pasien', usiaMin: USIA_MIN_AKUN, pesanUsia: PESAN_USIA_AKUN });
   await transaksiDb(async (c) => {
-    const { rowCount } = await c.query(
+    const { rows } = await c.query(`SELECT id, nik, nama_pasien, status_verifikasi FROM pasien WHERE fk_user_id = $1 FOR UPDATE`, [userId]);
+    if (rows.length === 0) throw new ErrorAplikasi('Profil pasien tidak ditemukan.', 404);
+    const lama = rows[0];
+    // nik & nama yang sudah diverifikasi admin hanya boleh diubah oleh admin
+    if (lama.status_verifikasi === 'TERVERIFIKASI' && (lama.nik.trim() !== p.nik || lama.nama_pasien !== p.nama)) {
+      throw new ErrorAplikasi('NIK dan nama sudah diverifikasi dengan KTP. Hubungi admin klinik bila perlu perbaikan.');
+    }
+    await c.query(
       `UPDATE pasien SET nama_pasien = $2, nik = $3, tgl_lahir = $4, jenis_kelamin = $5, no_telepon = $6, alamat = $7, riwayat_alergi = $8
-        WHERE fk_user_id = $1`,
-      [userId, p.nama, p.nik, p.tglLahir, p.jk, p.telp, p.alamat, p.alergi],
+        WHERE id = $1`,
+      [lama.id, p.nama, p.nik, p.tglLahir, p.jk, p.telp, p.alamat, p.alergi],
     );
-    if (rowCount === 0) throw new ErrorAplikasi('Profil pasien tidak ditemukan.', 404);
     await c.query(`UPDATE users SET nama_lengkap = $2 WHERE id = $1`, [userId, p.nama]);
   });
   return { message: 'Data pribadi berhasil disimpan.' };
+}
+
+/** admin menandai identitas pasien sudah dicocokkan dengan ktp/kk fisik */
+export async function verifikasiPasien(adminId, id) {
+  await transaksiDb(async (c) => {
+    const { rows } = await c.query(`SELECT nama_pasien, status_verifikasi FROM pasien WHERE id = $1 FOR UPDATE`, [id]);
+    if (rows.length === 0) throw new ErrorAplikasi('Pasien tidak ditemukan.', 404);
+    if (rows[0].status_verifikasi === 'TERVERIFIKASI') throw new ErrorAplikasi('Pasien ini sudah terverifikasi.');
+    await c.query(
+      `UPDATE pasien SET status_verifikasi = 'TERVERIFIKASI', fk_diverifikasi_oleh = $2, diverifikasi_pada = NOW() WHERE id = $1`,
+      [id, adminId],
+    );
+  });
+  return { message: 'Identitas pasien terverifikasi.' };
+}
+
+/**
+ * admin memperbaiki nik / nama pasien (misalnya salah ketik saat daftar online).
+ * pasien yang sudah terverifikasi wajib dikonfirmasi ulang dengan ktp sebelum diubah.
+ */
+export async function ubahIdentitasPasien(id, b) {
+  const nama = wajibTeks(b.nama_pasien, 'Nama pasien', { min: 3, maks: 120 });
+  const nik = wajibNik(b.nik);
+  await transaksiDb(async (c) => {
+    const { rows } = await c.query(`SELECT id, fk_user_id, status_verifikasi FROM pasien WHERE id = $1 FOR UPDATE`, [id]);
+    if (rows.length === 0) throw new ErrorAplikasi('Pasien tidak ditemukan.', 404);
+    const p = rows[0];
+    if (p.status_verifikasi === 'TERVERIFIKASI' && !nilaiBoolean(b.konfirmasi)) {
+      throw new ErrorAplikasi('Pasien sudah terverifikasi. Centang konfirmasi bahwa perubahan sudah dicocokkan ulang dengan KTP/KK.');
+    }
+    const { rows: kembar } = await c.query(`SELECT nama_pasien FROM pasien WHERE nik = $1 AND id <> $2`, [nik, id]);
+    if (kembar.length) throw new ErrorAplikasi(`NIK ${nik} sudah dipakai pasien lain (${kembar[0].nama_pasien}).`);
+    await c.query(`UPDATE pasien SET nama_pasien = $2, nik = $3 WHERE id = $1`, [id, nama, nik]);
+    if (p.fk_user_id) await c.query(`UPDATE users SET nama_lengkap = $2 WHERE id = $1`, [p.fk_user_id, nama]);
+  });
+  return { message: 'Data identitas pasien diperbarui.' };
 }
 
 /** jumlah kunjungan / pesanan obat yang belum selesai milik akun (pasien atau dokter) */
@@ -116,6 +143,18 @@ function tolakBilaAdaProses(jumlah, aksi) {
   }
 }
 
+/** profil publik dokter: lama pengalaman, tentang, keahlian & prestasi (satu poin per baris) */
+function profilDokter(b) {
+  let tahun = 0;
+  if (b.tahun_pengalaman !== undefined && b.tahun_pengalaman !== '') tahun = wajibBulat(b.tahun_pengalaman, 'Lama pengalaman', { min: 0, maks: 60 });
+  return {
+    tahun,
+    tentang: opsiTeks(b.tentang, 1000),
+    keahlian: opsiTeks(b.keahlian, 2000),
+    prestasi: opsiTeks(b.prestasi, 2000),
+  };
+}
+
 /** admin mendaftarkan dokter (users + dokter dalam satu transaksi, langsung aktif) */
 export async function buatDokter(b) {
   const email = wajibEmail(b.email);
@@ -125,6 +164,7 @@ export async function buatDokter(b) {
   const kode = wajibTeks(b.kode_dokter, 'Kode dokter', { maks: 20 }).toUpperCase();
   const spesialisasi = wajibPilihan(b.spesialisasi, 'Spesialisasi', SPESIALISASI);
   const telp = wajibTelepon(b.no_telepon);
+  const profil = profilDokter(b);
 
   const dokter = await transaksiDb(async (c) => {
     const { rows: ur } = await c.query(
@@ -132,9 +172,10 @@ export async function buatDokter(b) {
       [nama, email, hash],
     );
     const { rows } = await c.query(
-      `INSERT INTO dokter (fk_user_id, kode_dokter, nama_dokter, spesialisasi, no_telepon) VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO dokter (fk_user_id, kode_dokter, nama_dokter, spesialisasi, no_telepon, tahun_pengalaman, tentang, keahlian, prestasi)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        RETURNING id, nama_dokter`,
-      [ur[0].id, kode, nama, spesialisasi, telp],
+      [ur[0].id, kode, nama, spesialisasi, telp, profil.tahun, profil.tentang, profil.keahlian, profil.prestasi],
     );
     return rows[0];
   });
@@ -147,6 +188,7 @@ export async function ubahDokter(dokterId, b) {
   const spesialisasi = wajibPilihan(b.spesialisasi, 'Spesialisasi', SPESIALISASI);
   const telp = wajibTelepon(b.no_telepon);
   const terimaPasien = booleanBawaan(b.status_aktif);
+  const profil = profilDokter(b);
   let hash = null;
   if (b.password) hash = await bcrypt.hash(wajibPassword(b.password), PUTARAN_HASH);
 
@@ -155,13 +197,12 @@ export async function ubahDokter(dokterId, b) {
     if (rows.length === 0) throw new ErrorAplikasi('Dokter tidak ditemukan.', 404);
     const userId = rows[0].fk_user_id;
     if (rows[0].status_aktif && !terimaPasien) tolakBilaAdaProses(await hitungProsesAktif(c, userId), 'menghentikan penerimaan pasien');
-    await c.query(`UPDATE dokter SET nama_dokter = $2, spesialisasi = $3, no_telepon = $4, status_aktif = $5 WHERE id = $1`, [
-      dokterId,
-      nama,
-      spesialisasi,
-      telp,
-      terimaPasien,
-    ]);
+    await c.query(
+      `UPDATE dokter SET nama_dokter = $2, spesialisasi = $3, no_telepon = $4, status_aktif = $5,
+              tahun_pengalaman = $6, tentang = $7, keahlian = $8, prestasi = $9
+        WHERE id = $1`,
+      [dokterId, nama, spesialisasi, telp, terimaPasien, profil.tahun, profil.tentang, profil.keahlian, profil.prestasi],
+    );
     await c.query(`UPDATE users SET nama_lengkap = $2 WHERE id = $1`, [userId, nama]);
     if (hash) await c.query(`UPDATE users SET password_hash = $2 WHERE id = $1`, [userId, hash]);
   });

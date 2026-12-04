@@ -136,14 +136,15 @@ export default function DashboardShell({ role, nama, sub, badges = {}, children 
     <div className="min-h-screen">
       {/* bar atas khusus hp: logo di tengah, tombol menu di kanan */}
       <div className="sticky top-0 z-30 px-3 pt-3 md:hidden">
+        {/* hamburger kiri, logo tengah (kolom kanan kosong sebagai penyeimbang) */}
         <div className="glass-sidebar grid h-14 grid-cols-[40px_1fr_40px] items-center rounded-full px-2">
-          <span aria-hidden="true" />
-          <div className="flex justify-center">
-            <Logo href={berandaDashboard} subtitle={null} />
-          </div>
           <button onClick={() => setLaciBuka(true)} className="grid size-10 place-items-center rounded-full bg-navy text-white" aria-label="Buka menu">
             <FiMenu />
           </button>
+          <div className="flex justify-center">
+            <Logo href={berandaDashboard} subtitle={null} />
+          </div>
+          <span aria-hidden="true" />
         </div>
       </div>
 
@@ -153,7 +154,7 @@ export default function DashboardShell({ role, nama, sub, badges = {}, children 
         aria-label="Menu dashboard"
         className={cn(
           'glass-sidebar fixed top-3 bottom-3 left-3 z-50 flex w-[268px] flex-col rounded-[28px] px-3 py-4',
-          'transition-[width,transform] duration-500 ease-halus',
+          'transition-[width,translate] duration-500 ease-halus',
           laciBuka && 'animate-slide-in-left translate-x-0',
           !laciBuka && '-translate-x-[115%] md:translate-x-0',
           kecil && 'md:w-[76px]',

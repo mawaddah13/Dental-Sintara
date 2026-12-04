@@ -1,6 +1,7 @@
 // aturan bisnis kunjungan: booking, walk-in, antrean, pembatalan, pemeriksaan (br-04 s/d br-07)
 import { transaksiDb } from '../db';
-import { ErrorAplikasi, opsiTeks, wajibBulat, wajibNik, wajibPilihan, wajibTanggal, wajibTelepon, wajibTeks } from '../validasi';
+import { layananDiizinkan } from '../konstanta';
+import { ErrorAplikasi, PESAN_USIA_AKUN, USIA_MIN_AKUN, nilaiBoolean, opsiTeks, wajibBulat, wajibDataPasien, wajibPilihan, wajibTanggal, wajibTeks } from '../validasi';
 
 const HARI_ISO = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
@@ -19,20 +20,29 @@ async function kodeKunjunganBaru(c, tanggal) {
   return rows[0].kode;
 }
 
-async function pasienIdDariUser(c, userId) {
-  const { rows } = await c.query(`SELECT id FROM pasien WHERE fk_user_id = $1`, [userId]);
-  if (!rows.length) throw new ErrorAplikasi('Profil pasien tidak ditemukan.', 404);
-  return rows[0].id;
+/**
+ * nomor antrean berikutnya untuk satu sesi pada satu tanggal (1 atau 2).
+ * nomor 1 dipakai lagi bila pemiliknya batal. constraint unique di database menjaga agar tidak dobel.
+ */
+async function nomorAntreanBaru(c, jadwalId, tanggal) {
+  const { rows } = await c.query(
+    `SELECT COUNT(*) FILTER (WHERE nomor_antrean = 1)::INT AS ada_satu, COALESCE(MAX(nomor_antrean), 0)::INT AS terbesar
+       FROM kunjungan
+      WHERE fk_jadwal_id = $1 AND tanggal_kunjungan = $2 AND status_kunjungan <> 'batal'`,
+    [jadwalId, tanggal],
+  );
+  if (rows[0].ada_satu === 0) return 1;
+  return rows[0].terbesar + 1;
 }
 
 /**
  * inti pembuatan kunjungan: cek jadwal, hari, batas waktu, duplikasi & kuota (br-04).
- * kuota 2 pasien per sesi dan nomor antrean juga dijaga trigger database.
+ * baris jadwal dikunci (for update) agar dua pendaftaran bersamaan tidak melebihi kuota 2 pasien per sesi.
  */
-async function buatKunjungan(c, { pasienId, jadwalId, tanggal, keluhan, jenis, diprosesOleh = null }) {
+async function buatKunjungan(c, { pasienId, jadwalId, tanggal, keluhan, jenis, diprosesOleh = null, didaftarkanOleh = null }) {
   await kunciTanggal(c, tanggal);
   const { rows: jr } = await c.query(
-    `SELECT j.id, j.fk_dokter_id, j.hari_praktik, j.kuota_harian, j.status_jadwal, d.status_aktif, d.nama_dokter,
+    `SELECT j.id, j.fk_dokter_id, j.hari_praktik, j.jam_mulai, j.jam_selesai, j.kuota_harian, j.status_jadwal, d.status_aktif, d.nama_dokter,
             ($2::DATE - CURRENT_DATE) AS selisih_hari,
             ($2::DATE + j.jam_selesai) <= LOCALTIMESTAMP AS sesi_lewat,
             ($2::DATE + j.jam_selesai - INTERVAL '1 hour') <= LOCALTIMESTAMP AS waktu_habis,
@@ -74,16 +84,20 @@ async function buatKunjungan(c, { pasienId, jadwalId, tanggal, keluhan, jenis, d
   }
 
   const kode = await kodeKunjunganBaru(c, tanggal);
-  // booking menunggu verifikasi (pending), walk-in langsung menunggu di klinik.
-  // nomor antrean diisi otomatis oleh trigger database saat status bukan pending.
+  // booking menunggu verifikasi (pending, belum ada nomor antrean), walk-in langsung menunggu di klinik
   let status = 'pending';
-  if (jenis === 'walk-in') status = 'menunggu';
+  let nomor = null;
+  if (jenis === 'walk-in') {
+    status = 'menunggu';
+    nomor = await nomorAntreanBaru(c, jadwalId, tanggal);
+  }
+  // hari & jam sesi disalin ke kunjungan supaya riwayat tetap lengkap walau jadwalnya nanti dihapus
   const { rows } = await c.query(
-    `INSERT INTO kunjungan (kode_kunjungan, fk_pasien_id, fk_dokter_id, fk_jadwal_id, tanggal_kunjungan,
-                            keluhan, status_kunjungan, jenis_kunjungan, fk_diproses_oleh)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+    `INSERT INTO kunjungan (kode_kunjungan, fk_pasien_id, fk_dokter_id, fk_jadwal_id, hari_praktik, jam_mulai, jam_selesai,
+                            tanggal_kunjungan, nomor_antrean, keluhan, status_kunjungan, jenis_kunjungan, fk_diproses_oleh, fk_didaftarkan_oleh)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
      RETURNING id`,
-    [kode, pasienId, j.fk_dokter_id, jadwalId, tanggal, keluhan, status, jenis, diprosesOleh],
+    [kode, pasienId, j.fk_dokter_id, jadwalId, j.hari_praktik, j.jam_mulai, j.jam_selesai, tanggal, nomor, keluhan, status, jenis, diprosesOleh, didaftarkanOleh],
   );
   return ambilTiket(c, rows[0].id);
 }
@@ -93,8 +107,11 @@ async function ambilTiket(c, id) {
   const { rows } = await c.query(
     `SELECT k.id, k.kode_kunjungan, TO_CHAR(k.tanggal_kunjungan, 'YYYY-MM-DD') AS tanggal_kunjungan,
             TO_CHAR(k.jam_mulai, 'HH24:MI') AS jam_mulai, TO_CHAR(k.jam_selesai, 'HH24:MI') AS jam_selesai,
-            k.nomor_antrean, k.status_kunjungan, d.nama_dokter, d.spesialisasi
-       FROM kunjungan k JOIN dokter d ON d.id = k.fk_dokter_id
+            k.nomor_antrean, k.status_kunjungan, d.nama_dokter, d.spesialisasi,
+            p.nama_pasien, p.status_verifikasi, (p.fk_user_id IS NOT NULL AND p.fk_user_id = k.fk_didaftarkan_oleh) AS untuk_diri_sendiri
+       FROM kunjungan k
+       JOIN dokter d ON d.id = k.fk_dokter_id
+       JOIN pasien p ON p.id = k.fk_pasien_id
       WHERE k.id = $1`,
     [id],
   );
@@ -102,17 +119,72 @@ async function ambilTiket(c, id) {
 }
 
 /** pasien mengajukan booking, status awal pending */
+/**
+ * pasien pemilik akun. bila akun belum punya baris pasien, dibuat dari biodata form (minimal 17 tahun).
+ */
+async function pasienDiriSendiri(c, userId, b) {
+  const { rows } = await c.query(`SELECT id FROM pasien WHERE fk_user_id = $1`, [userId]);
+  if (rows.length) return rows[0].id;
+  const p = wajibDataPasien(b, { usiaMin: USIA_MIN_AKUN, pesanUsia: PESAN_USIA_AKUN });
+  const { rows: baru } = await c.query(
+    `INSERT INTO pasien (fk_user_id, nik, nama_pasien, tgl_lahir, jenis_kelamin, no_telepon, alamat, riwayat_alergi)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
+    [userId, p.nik, p.nama, p.tglLahir, p.jk, p.telp, p.alamat, p.alergi],
+  );
+  return baru[0].id;
+}
+
+/**
+ * pasien lain (anak / keluarga) yang didaftarkan lewat akun ini, minimal 1 tahun.
+ * - nik sudah ada: pakai pasien tersebut. telepon/alamat/alergi diperbarui hanya bila pasien itu tidak punya akun sendiri.
+ * - nik belum ada: buat pasien baru tanpa akun (fk_user_id null).
+ */
+async function pasienOrangLain(c, userId, b) {
+  const p = wajibDataPasien(b);
+  const { rows } = await c.query(`SELECT id, fk_user_id, nama_pasien FROM pasien WHERE nik = $1 FOR UPDATE`, [p.nik]);
+  const lama = rows[0];
+  if (!lama) {
+    const { rows: baru } = await c.query(
+      `INSERT INTO pasien (fk_user_id, nik, nama_pasien, tgl_lahir, jenis_kelamin, no_telepon, alamat, riwayat_alergi)
+       VALUES (NULL, $1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+      [p.nik, p.nama, p.tglLahir, p.jk, p.telp, p.alamat, p.alergi],
+    );
+    return baru[0].id;
+  }
+  if (lama.fk_user_id === userId) {
+    throw new ErrorAplikasi('NIK ini adalah NIK Anda sendiri. Centang "Saya mendaftarkan diri sendiri".');
+  }
+  // nama harus sama dengan data yang tersimpan, supaya tidak salah memakai identitas orang lain
+  if (lama.nama_pasien.toLowerCase() !== p.nama.toLowerCase()) {
+    throw new ErrorAplikasi('NIK sudah terdaftar dengan nama yang berbeda. Periksa kembali NIK dan nama pasien sesuai KTP/KK.');
+  }
+  if (lama.fk_user_id === null) {
+    await c.query(`UPDATE pasien SET no_telepon = $2, alamat = $3, riwayat_alergi = $4 WHERE id = $1`, [lama.id, p.telp, p.alamat, p.alergi]);
+  }
+  return lama.id;
+}
+
+/**
+ * pasien mengajukan booking untuk diri sendiri atau orang lain.
+ * fk_didaftarkan_oleh selalu diisi id akun yang sedang login.
+ */
 export async function buatBooking(userId, b) {
   const jadwalId = wajibBulat(b.fk_jadwal_id, 'Sesi jadwal', { min: 1 });
   const tanggal = wajibTanggal(b.tanggal_kunjungan, 'Tanggal kunjungan');
   const keluhan = wajibTeks(b.keluhan, 'Keluhan', { maks: 1000, min: 5 });
-  const kunjungan = await transaksiDb(async (c) =>
-    buatKunjungan(c, { pasienId: await pasienIdDariUser(c, userId), jadwalId, tanggal, keluhan, jenis: 'booking' }),
-  );
-  return { message: `Booking ${kunjungan.kode_kunjungan} terkirim. Menunggu verifikasi resepsionis.`, kunjungan };
+  const diriSendiri = nilaiBoolean(b.untuk_diri_sendiri);
+  const kunjungan = await transaksiDb(async (c) => {
+    let pasienId = null;
+    if (diriSendiri) pasienId = await pasienDiriSendiri(c, userId, b);
+    if (!diriSendiri) pasienId = await pasienOrangLain(c, userId, b);
+    return buatKunjungan(c, { pasienId, jadwalId, tanggal, keluhan, jenis: 'booking', didaftarkanOleh: userId });
+  });
+  let untuk = '';
+  if (!kunjungan.untuk_diri_sendiri) untuk = ` untuk ${kunjungan.nama_pasien}`;
+  return { message: `Booking ${kunjungan.kode_kunjungan}${untuk} terkirim. Menunggu verifikasi resepsionis.`, kunjungan };
 }
 
-/** resepsionis mendaftarkan pasien walk-in (pasien lama atau pasien baru tanpa akun) */
+/** resepsionis mendaftarkan pasien walk-in (pasien lama atau pasien baru tanpa akun). fk_didaftarkan_oleh dibiarkan null */
 export async function daftarWalkIn(userId, b) {
   const jadwalId = wajibBulat(b.fk_jadwal_id, 'Sesi jadwal', { min: 1 });
   const keluhan = wajibTeks(b.keluhan, 'Keluhan', { maks: 1000, min: 5 });
@@ -120,20 +192,13 @@ export async function daftarWalkIn(userId, b) {
     let pasienId = null;
     if (b.fk_pasien_id) pasienId = wajibBulat(b.fk_pasien_id, 'Pasien', { min: 1 });
     if (!pasienId) {
-      const p = b.pasien_baru || {};
-      const nik = wajibNik(p.nik);
+      let isian = {};
+      if (b.pasien_baru) isian = b.pasien_baru;
+      const p = wajibDataPasien(isian);
       const { rows } = await c.query(
         `INSERT INTO pasien (nik, nama_pasien, tgl_lahir, jenis_kelamin, no_telepon, alamat, riwayat_alergi)
          VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
-        [
-          nik,
-          wajibTeks(p.nama_pasien, 'Nama pasien', { maks: 120, min: 3 }),
-          wajibTanggal(p.tgl_lahir, 'Tanggal lahir'),
-          wajibPilihan(p.jenis_kelamin, 'Jenis kelamin', ['L', 'P']),
-          wajibTelepon(p.no_telepon),
-          wajibTeks(p.alamat, 'Alamat', { maks: 500 }),
-          opsiTeks(p.riwayat_alergi, 500) || 'Tidak ada',
-        ],
+        [p.nik, p.nama, p.tglLahir, p.jk, p.telp, p.alamat, p.alergi],
       );
       pasienId = rows[0].id;
     }
@@ -153,7 +218,7 @@ export async function ubahStatusKunjungan(userId, id, status) {
     if (!pre.length) throw new ErrorAplikasi('Kunjungan tidak ditemukan.', 404);
     await kunciTanggal(c, pre[0].tgl);
     const { rows } = await c.query(
-      `SELECT id, status_kunjungan,
+      `SELECT id, status_kunjungan, fk_jadwal_id, TO_CHAR(tanggal_kunjungan, 'YYYY-MM-DD') AS tgl,
               tanggal_kunjungan = CURRENT_DATE AS hari_ini, tanggal_kunjungan < CURRENT_DATE AS lewat
          FROM kunjungan WHERE id = $1 FOR UPDATE`,
       [id],
@@ -164,12 +229,10 @@ export async function ubahStatusKunjungan(userId, id, status) {
     }
     if (target === 'terjadwal') {
       if (k.lewat) throw new ErrorAplikasi('Tanggal kunjungan sudah lewat. Batalkan pengajuan ini.');
-      // nomor antrean (1 atau 2 per sesi) diisi otomatis oleh trigger database
-      const { rows: hasil } = await c.query(
-        `UPDATE kunjungan SET status_kunjungan = 'terjadwal', fk_diproses_oleh = $2 WHERE id = $1 RETURNING nomor_antrean`,
-        [id, userId],
-      );
-      return { message: `Booking disetujui. Nomor antrean ${hasil[0].nomor_antrean} diterbitkan.` };
+      // nomor antrean urut per sesi (1 atau 2)
+      const nomor = await nomorAntreanBaru(c, k.fk_jadwal_id, k.tgl);
+      await c.query(`UPDATE kunjungan SET status_kunjungan = 'terjadwal', nomor_antrean = $3, fk_diproses_oleh = $2 WHERE id = $1`, [id, userId, nomor]);
+      return { message: `Booking disetujui. Nomor antrean ${nomor} diterbitkan.` };
     }
     if (!k.hari_ini) throw new ErrorAplikasi('Status kedatangan hanya dapat diperbarui pada hari kunjungan.');
     await c.query(`UPDATE kunjungan SET status_kunjungan = $2, fk_diproses_oleh = $3 WHERE id = $1`, [id, target, userId]);
@@ -187,7 +250,7 @@ export async function batalkanKunjungan(sesi, id, alasanInput) {
   const alasan = wajibTeks(alasanInput, 'Alasan pembatalan', { maks: 500, min: 3 });
   await transaksiDb(async (c) => {
     const { rows } = await c.query(
-      `SELECT k.id, k.fk_pasien_id, k.status_kunjungan,
+      `SELECT k.id, k.fk_pasien_id, k.fk_didaftarkan_oleh, k.status_kunjungan,
               (k.tanggal_kunjungan + j.jam_mulai)::TIMESTAMPTZ - NOW() >= INTERVAL '24 hours' AS lebih_24_jam
          FROM kunjungan k JOIN jadwal_layanan j ON j.id = k.fk_jadwal_id
         WHERE k.id = $1 FOR UPDATE OF k`,
@@ -196,7 +259,11 @@ export async function batalkanKunjungan(sesi, id, alasanInput) {
     const k = rows[0];
     if (!k) throw new ErrorAplikasi('Kunjungan tidak ditemukan.', 404);
     if (sesi.role === 'pasien') {
-      if (k.fk_pasien_id !== (await pasienIdDariUser(c, sesi.uid))) throw new ErrorAplikasi('Kunjungan ini bukan milik Anda.', 403);
+      // boleh dibatalkan oleh pasiennya sendiri atau oleh akun yang mendaftarkannya
+      const { rows: milik } = await c.query(`SELECT id FROM pasien WHERE fk_user_id = $1`, [sesi.uid]);
+      let pasienSaya = null;
+      if (milik.length) pasienSaya = milik[0].id;
+      if (k.fk_pasien_id !== pasienSaya && k.fk_didaftarkan_oleh !== sesi.uid) throw new ErrorAplikasi('Kunjungan ini bukan milik Anda.', 403);
       const boleh = k.status_kunjungan === 'pending' || (k.status_kunjungan === 'terjadwal' && k.lebih_24_jam);
       if (!boleh) {
         if (k.status_kunjungan === 'terjadwal') {
@@ -207,7 +274,8 @@ export async function batalkanKunjungan(sesi, id, alasanInput) {
     } else if (!['pending', 'terjadwal', 'menunggu'].includes(k.status_kunjungan)) {
       throw new ErrorAplikasi('Kunjungan yang sedang/selesai diperiksa tidak dapat dibatalkan.');
     }
-    await c.query(`UPDATE kunjungan SET status_kunjungan = 'batal', alasan_batal = $2, fk_diproses_oleh = $3 WHERE id = $1`, [
+    // kunjungan batal melepas nomor antreannya
+    await c.query(`UPDATE kunjungan SET status_kunjungan = 'batal', nomor_antrean = NULL, alasan_batal = $2, fk_diproses_oleh = $3 WHERE id = $1`, [
       id,
       alasan,
       sesi.uid,
@@ -236,7 +304,7 @@ export async function simpanPemeriksaan(userId, b) {
   }
 
   await transaksiDb(async (c) => {
-    const { rows: dr } = await c.query(`SELECT id FROM dokter WHERE fk_user_id = $1`, [userId]);
+    const { rows: dr } = await c.query(`SELECT id, spesialisasi FROM dokter WHERE fk_user_id = $1`, [userId]);
     if (!dr.length) throw new ErrorAplikasi('Profil dokter tidak ditemukan.', 404);
     const { rows } = await c.query(`SELECT id, fk_dokter_id, status_kunjungan FROM kunjungan WHERE id = $1 FOR UPDATE`, [kunjunganId]);
     const k = rows[0];
@@ -244,8 +312,12 @@ export async function simpanPemeriksaan(userId, b) {
     if (k.fk_dokter_id !== dr[0].id) throw new ErrorAplikasi('Kunjungan ini bukan pasien Anda.', 403);
     if (k.status_kunjungan !== 'diperiksa') throw new ErrorAplikasi('Hasil pemeriksaan hanya dapat diinput saat status kunjungan Diperiksa.');
 
-    const { rows: lay } = await c.query(`SELECT id FROM layanan_gigi WHERE id = $1 AND is_active`, [layananId]);
+    const { rows: lay } = await c.query(`SELECT id, nama_layanan, kategori_poli FROM layanan_gigi WHERE id = $1 AND is_active`, [layananId]);
     if (!lay.length) throw new ErrorAplikasi('Layanan tidak ditemukan / tidak aktif.');
+    // dokter hanya boleh mengerjakan layanan umum + layanan spesialisasinya sendiri
+    if (!layananDiizinkan(dr[0].spesialisasi, lay[0].kategori_poli)) {
+      throw new ErrorAplikasi(`${lay[0].nama_layanan} termasuk layanan ${lay[0].kategori_poli}, di luar kewenangan dokter ${dr[0].spesialisasi}. Rujuk ke dokter yang sesuai.`);
+    }
 
     let resep = [];
     if (resepRaw.length) {
@@ -259,9 +331,9 @@ export async function simpanPemeriksaan(userId, b) {
       });
     }
     await c.query(
-      `INSERT INTO pemeriksaan (fk_kunjungan_id, fk_layanan_id, diagnosa, tindakan_detail, catatan_dokter, resep_json)
-       VALUES ($1, $2, $3, $4, $5, $6::JSONB)`,
-      [kunjunganId, layananId, diagnosa, tindakan, catatan, JSON.stringify(resep)],
+      `INSERT INTO pemeriksaan (fk_kunjungan_id, fk_layanan_id, nama_layanan, diagnosa, tindakan_detail, catatan_dokter, resep_json)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::JSONB)`,
+      [kunjunganId, layananId, lay[0].nama_layanan, diagnosa, tindakan, catatan, JSON.stringify(resep)],
     );
     await c.query(`UPDATE kunjungan SET status_kunjungan = 'selesai', fk_diproses_oleh = $2 WHERE id = $1`, [kunjunganId, userId]);
   });

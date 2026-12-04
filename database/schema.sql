@@ -2,6 +2,7 @@
 -- skema basis data postgresql, 9 tabel
 -- jalankan file ini lewat pgadmin (query tool) atau psql, sebelum seed.sql
 -- semua primary key & foreign key memakai integer, foreign key berawalan fk_
+-- aturan yang butuh logika (kuota, nomor antrean, salinan data) dijalankan oleh aplikasi, bukan trigger
 
 DROP TABLE IF EXISTS detail_transaksi_obat CASCADE;
 DROP TABLE IF EXISTS transaksi_obat CASCADE;
@@ -14,20 +15,13 @@ DROP TABLE IF EXISTS dokter CASCADE;
 DROP TABLE IF EXISTS pasien CASCADE;
 DROP TABLE IF EXISTS users CASCADE;
 DROP SEQUENCE IF EXISTS seq_no_rekam_medis;
-DROP FUNCTION IF EXISTS fn_cek_jadwal_bentrok() CASCADE;
-DROP FUNCTION IF EXISTS fn_snapshot_kunjungan() CASCADE;
-DROP FUNCTION IF EXISTS fn_cek_kuota_antrean() CASCADE;
-DROP FUNCTION IF EXISTS fn_set_updated_at() CASCADE;
-DROP FUNCTION IF EXISTS fn_cek_status_pemeriksaan() CASCADE;
-DROP FUNCTION IF EXISTS fn_snapshot_pemeriksaan() CASCADE;
-DROP FUNCTION IF EXISTS fn_snapshot_detail_obat() CASCADE;
 
 
 -- 1. users: akun login semua role
 CREATE TABLE users (
   id             SERIAL PRIMARY KEY,
   nama_lengkap   VARCHAR(120) NOT NULL,
-  email          VARCHAR(150) UNIQUE NOT NULL,
+  email          VARCHAR(150) NOT NULL,
   password_hash  TEXT         NOT NULL,
   role           VARCHAR(20)  NOT NULL,
   status_akun    VARCHAR(15)  NOT NULL DEFAULT 'active',
@@ -44,7 +38,8 @@ CREATE TABLE users (
 );
 
 
--- 2. pasien: biodata pasien (pasien walk-in boleh tanpa akun)
+-- 2. pasien: biodata pasien
+-- fk_user_id terisi = pemilik akun. fk_user_id null = pasien tanpa akun (walk-in, atau anak/keluarga yang didaftarkan lewat akun lain)
 CREATE SEQUENCE seq_no_rekam_medis START 1;
 
 CREATE TABLE pasien (
@@ -58,12 +53,21 @@ CREATE TABLE pasien (
   no_telepon      VARCHAR(20)  NOT NULL,
   alamat          TEXT         NOT NULL,
   riwayat_alergi  TEXT         DEFAULT 'Tidak ada',
+  -- verifikasi identitas oleh admin setelah mencocokkan ktp/kk fisik
+  status_verifikasi    VARCHAR(20) NOT NULL DEFAULT 'BELUM_VERIFIKASI',
+  fk_diverifikasi_oleh INTEGER     REFERENCES users(id) ON DELETE SET NULL,
+  diverifikasi_pada    TIMESTAMPTZ,
   created_at      TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
   CONSTRAINT uq_pasien_user  UNIQUE (fk_user_id),
   CONSTRAINT uq_pasien_rm    UNIQUE (no_rekam_medis),
   CONSTRAINT uq_pasien_nik   UNIQUE (nik),
   CONSTRAINT ck_pasien_jk    CHECK (jenis_kelamin IN ('L', 'P')),
-  CONSTRAINT ck_pasien_tgl   CHECK (tgl_lahir <= CURRENT_DATE)
+  CONSTRAINT ck_pasien_verifikasi CHECK (status_verifikasi IN ('BELUM_VERIFIKASI', 'TERVERIFIKASI')),
+  CONSTRAINT ck_pasien_tgl   CHECK (tgl_lahir <= CURRENT_DATE),
+  -- pasien minimal 1 tahun (pemeriksaan gigi pertama anak)
+  CONSTRAINT ck_pasien_usia_min CHECK (tgl_lahir <= CURRENT_DATE - INTERVAL '1 year'),
+  -- pemilik akun (punya fk_user_id) minimal 17 tahun
+  CONSTRAINT ck_pasien_usia_akun CHECK (fk_user_id IS NULL OR tgl_lahir <= CURRENT_DATE - INTERVAL '17 years')
 );
 
 
@@ -76,7 +80,13 @@ CREATE TABLE dokter (
   spesialisasi  VARCHAR(60)  NOT NULL,
   no_telepon    VARCHAR(20)  NOT NULL,
   status_aktif  BOOLEAN      NOT NULL DEFAULT TRUE,
+  -- profil publik dokter. keahlian & prestasi ditulis satu poin per baris
+  tahun_pengalaman INTEGER   NOT NULL DEFAULT 0,
+  tentang       TEXT,
+  keahlian      TEXT,
+  prestasi      TEXT,
   CONSTRAINT uq_dokter_user  UNIQUE (fk_user_id),
+  CONSTRAINT ck_dokter_pengalaman CHECK (tahun_pengalaman >= 0 AND tahun_pengalaman <= 60),
   CONSTRAINT uq_dokter_kode  UNIQUE (kode_dokter),
   CONSTRAINT ck_dokter_spesialisasi CHECK (spesialisasi IN
     ('Gigi Umum', 'Konservasi Gigi', 'Ortodonti', 'Estetika Gigi', 'Bedah Mulut'))
@@ -132,29 +142,11 @@ CREATE TABLE jadwal_layanan (
   )
 );
 
--- br-03: satu dokter tidak boleh punya dua jadwal aktif yang bertumpuk pada hari yang sama
--- dua rentang jam bertumpuk bila: mulai baru < selesai lama dan selesai baru > mulai lama
-CREATE FUNCTION fn_cek_jadwal_bentrok() RETURNS TRIGGER AS $$
-BEGIN
-  IF NEW.status_jadwal = 'aktif' AND EXISTS (
-    SELECT 1 FROM jadwal_layanan j
-    WHERE j.fk_dokter_id = NEW.fk_dokter_id
-      AND j.hari_praktik = NEW.hari_praktik
-      AND j.status_jadwal = 'aktif'
-      AND j.id <> NEW.id
-      AND NEW.jam_mulai < j.jam_selesai
-      AND NEW.jam_selesai > j.jam_mulai
-  ) THEN
-    RAISE EXCEPTION 'Jadwal bentrok dengan jadwal aktif lain milik dokter yang sama'
-      USING CONSTRAINT = 'ck_jadwal_bentrok';
-  END IF;
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE TRIGGER trg_jadwal_bentrok
-  BEFORE INSERT OR UPDATE ON jadwal_layanan
-  FOR EACH ROW EXECUTE FUNCTION fn_cek_jadwal_bentrok();
+-- br-03: satu dokter tidak boleh punya dua jadwal aktif yang bertumpuk pada hari yang sama.
+-- karena jam sudah dibatasi sesi tetap yang tidak saling bertumpuk, cukup dicegah jam mulai yang sama.
+CREATE UNIQUE INDEX uq_jadwal_bentrok
+  ON jadwal_layanan (fk_dokter_id, hari_praktik, jam_mulai)
+  WHERE status_jadwal = 'aktif';
 
 
 -- 6. kunjungan: booking, walk-in & antrean
@@ -165,6 +157,7 @@ CREATE TABLE kunjungan (
   fk_dokter_id       INTEGER     NOT NULL REFERENCES dokter(id) ON DELETE RESTRICT,
   -- jadwal boleh dihapus bila kunjungannya sudah selesai/batal, karena hari & jamnya sudah disalin di bawah
   fk_jadwal_id       INTEGER     REFERENCES jadwal_layanan(id) ON DELETE SET NULL,
+  -- salinan hari & jam sesi, diisi aplikasi saat kunjungan dibuat
   hari_praktik       VARCHAR(15),
   jam_mulai          TIME,
   jam_selesai        TIME,
@@ -175,10 +168,11 @@ CREATE TABLE kunjungan (
   status_kunjungan   VARCHAR(20) NOT NULL DEFAULT 'pending',
   jenis_kunjungan    VARCHAR(10) NOT NULL DEFAULT 'booking',
   fk_diproses_oleh   INTEGER     REFERENCES users(id) ON DELETE SET NULL,
+  -- akun yang membuat booking online (bisa untuk diri sendiri atau orang lain). walk-in = null
+  fk_didaftarkan_oleh INTEGER    REFERENCES users(id) ON DELETE SET NULL,
   created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT uq_kunjungan_kode    UNIQUE (kode_kunjungan),
-  -- nomor antrean urut per sesi per tanggal (1 atau 2)
+  -- nomor antrean urut per sesi per tanggal (1 atau 2), diisi aplikasi saat disetujui / walk-in
   CONSTRAINT uq_kunjungan_antrean UNIQUE (fk_jadwal_id, tanggal_kunjungan, nomor_antrean),
   CONSTRAINT ck_kunjungan_status  CHECK (status_kunjungan IN
     ('pending', 'terjadwal', 'menunggu', 'diperiksa', 'selesai', 'batal')),
@@ -195,98 +189,12 @@ CREATE UNIQUE INDEX uq_kunjungan_pasien_dokter_tanggal
   ON kunjungan (fk_pasien_id, fk_dokter_id, tanggal_kunjungan)
   WHERE status_kunjungan <> 'batal';
 
--- salin hari & jam sesi ke kunjungan, supaya riwayat tetap lengkap walau jadwalnya nanti dihapus
-CREATE FUNCTION fn_snapshot_kunjungan() RETURNS TRIGGER AS $$
-BEGIN
-  IF NEW.fk_jadwal_id IS NOT NULL THEN
-    SELECT hari_praktik, jam_mulai, jam_selesai
-    INTO NEW.hari_praktik, NEW.jam_mulai, NEW.jam_selesai
-    FROM jadwal_layanan
-    WHERE id = NEW.fk_jadwal_id;
-  END IF;
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE TRIGGER trg_kunjungan_snapshot
-  BEFORE INSERT ON kunjungan
-  FOR EACH ROW EXECUTE FUNCTION fn_snapshot_kunjungan();
-
--- kuota & nomor antrean per sesi
---  1. kunjungan baru ditolak bila sesi pada tanggal itu sudah berisi 2 pasien (yang batal tidak dihitung)
---  2. nomor antrean diisi otomatis saat kunjungan disetujui (terjadwal) atau didaftarkan walk-in (menunggu)
---  3. kunjungan yang dibatalkan melepas nomor antreannya
-CREATE FUNCTION fn_cek_kuota_antrean() RETURNS TRIGGER AS $$
-DECLARE
-  v_kuota  INTEGER;
-  v_terisi INTEGER;
-BEGIN
-  IF NEW.status_kunjungan = 'batal' THEN
-    NEW.nomor_antrean := NULL;
-    RETURN NEW;
-  END IF;
-
-  -- kunci baris jadwal supaya dua pendaftaran bersamaan tidak sama-sama lolos
-  SELECT kuota_harian INTO v_kuota
-  FROM jadwal_layanan
-  WHERE id = NEW.fk_jadwal_id
-  FOR UPDATE;
-
-  IF TG_OP = 'INSERT' THEN
-    SELECT COUNT(*) INTO v_terisi
-    FROM kunjungan
-    WHERE fk_jadwal_id = NEW.fk_jadwal_id
-      AND tanggal_kunjungan = NEW.tanggal_kunjungan
-      AND status_kunjungan <> 'batal';
-
-    IF v_terisi >= v_kuota THEN
-      RAISE EXCEPTION 'Kuota sesi sudah penuh'
-        USING CONSTRAINT = 'ck_kunjungan_kuota';
-    END IF;
-  END IF;
-
-  IF NEW.status_kunjungan <> 'pending' AND NEW.nomor_antrean IS NULL THEN
-    IF NOT EXISTS (
-      SELECT 1 FROM kunjungan
-      WHERE fk_jadwal_id = NEW.fk_jadwal_id
-        AND tanggal_kunjungan = NEW.tanggal_kunjungan
-        AND nomor_antrean = 1
-    ) THEN
-      NEW.nomor_antrean := 1;
-    ELSE
-      SELECT MAX(nomor_antrean) + 1 INTO NEW.nomor_antrean
-      FROM kunjungan
-      WHERE fk_jadwal_id = NEW.fk_jadwal_id
-        AND tanggal_kunjungan = NEW.tanggal_kunjungan;
-    END IF;
-  END IF;
-
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE TRIGGER trg_kunjungan_kuota_antrean
-  BEFORE INSERT OR UPDATE ON kunjungan
-  FOR EACH ROW EXECUTE FUNCTION fn_cek_kuota_antrean();
-
--- updated_at otomatis diperbarui setiap kali kunjungan diubah
-CREATE FUNCTION fn_set_updated_at() RETURNS TRIGGER AS $$
-BEGIN
-  NEW.updated_at := NOW();
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE TRIGGER trg_kunjungan_updated_at
-  BEFORE UPDATE ON kunjungan
-  FOR EACH ROW EXECUTE FUNCTION fn_set_updated_at();
-
-
 -- 7. pemeriksaan: rekam medis per kunjungan
 CREATE TABLE pemeriksaan (
   id               SERIAL PRIMARY KEY,
   fk_kunjungan_id  INTEGER     NOT NULL REFERENCES kunjungan(id) ON DELETE RESTRICT,
-  -- layanan boleh dihapus, namanya disalin ke nama_layanan agar rekam medis tetap terbaca
+  -- layanan boleh dihapus, namanya disalin aplikasi ke nama_layanan agar rekam medis tetap terbaca
+  -- br-07 (input hanya saat status diperiksa) dicek aplikasi sebelum insert
   fk_layanan_id    INTEGER     REFERENCES layanan_gigi(id) ON DELETE SET NULL,
   nama_layanan     VARCHAR(120),
   diagnosa         TEXT        NOT NULL,
@@ -296,43 +204,6 @@ CREATE TABLE pemeriksaan (
   waktu_periksa    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT uq_pemeriksaan_kunjungan UNIQUE (fk_kunjungan_id)
 );
-
--- br-07: hasil pemeriksaan hanya dapat diinput saat status kunjungan = 'diperiksa'
-CREATE FUNCTION fn_cek_status_pemeriksaan() RETURNS TRIGGER AS $$
-DECLARE
-  v_status VARCHAR(20);
-BEGIN
-  SELECT status_kunjungan INTO v_status
-  FROM kunjungan
-  WHERE id = NEW.fk_kunjungan_id;
-
-  IF v_status IS NULL OR v_status <> 'diperiksa' THEN
-    RAISE EXCEPTION 'Hasil pemeriksaan hanya dapat diinput saat status kunjungan diperiksa'
-      USING CONSTRAINT = 'ck_pemeriksaan_status';
-  END IF;
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE TRIGGER trg_pemeriksaan_status
-  BEFORE INSERT ON pemeriksaan
-  FOR EACH ROW EXECUTE FUNCTION fn_cek_status_pemeriksaan();
-
-CREATE FUNCTION fn_snapshot_pemeriksaan() RETURNS TRIGGER AS $$
-BEGIN
-  IF NEW.fk_layanan_id IS NOT NULL THEN
-    SELECT nama_layanan INTO NEW.nama_layanan
-    FROM layanan_gigi
-    WHERE id = NEW.fk_layanan_id;
-  END IF;
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE TRIGGER trg_pemeriksaan_snapshot
-  BEFORE INSERT ON pemeriksaan
-  FOR EACH ROW EXECUTE FUNCTION fn_snapshot_pemeriksaan();
-
 
 -- 8. obat: master obat & produk perawatan gigi
 CREATE TABLE obat (
@@ -372,7 +243,7 @@ CREATE TABLE transaksi_obat (
 CREATE TABLE detail_transaksi_obat (
   id               SERIAL PRIMARY KEY,
   fk_transaksi_id  INTEGER       NOT NULL REFERENCES transaksi_obat(id) ON DELETE CASCADE,
-  -- obat boleh dihapus bila transaksinya sudah selesai/batal, nama & satuannya disalin di bawah
+  -- obat boleh dihapus bila transaksinya sudah selesai/batal, nama & satuannya disalin aplikasi di bawah
   fk_obat_id       INTEGER       REFERENCES obat(id) ON DELETE SET NULL,
   nama_obat        VARCHAR(120),
   satuan           VARCHAR(25),
@@ -386,28 +257,12 @@ CREATE TABLE detail_transaksi_obat (
   CONSTRAINT ck_detail_subtotal CHECK (subtotal = jumlah * harga_satuan)
 );
 
-CREATE FUNCTION fn_snapshot_detail_obat() RETURNS TRIGGER AS $$
-BEGIN
-  IF NEW.fk_obat_id IS NOT NULL THEN
-    SELECT nama_obat, satuan, butuh_resep
-    INTO NEW.nama_obat, NEW.satuan, NEW.butuh_resep
-    FROM obat
-    WHERE id = NEW.fk_obat_id;
-  END IF;
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
-
-CREATE TRIGGER trg_detail_obat_snapshot
-  BEFORE INSERT ON detail_transaksi_obat
-  FOR EACH ROW EXECUTE FUNCTION fn_snapshot_detail_obat();
-
-
 -- indeks untuk pencarian & laporan
 CREATE INDEX idx_jadwal_dokter_hari       ON jadwal_layanan (fk_dokter_id, hari_praktik);
 CREATE INDEX idx_kunjungan_tanggal_dokter ON kunjungan (tanggal_kunjungan, fk_dokter_id);
 CREATE INDEX idx_kunjungan_jadwal_tanggal ON kunjungan (fk_jadwal_id, tanggal_kunjungan);
 CREATE INDEX idx_kunjungan_pasien         ON kunjungan (fk_pasien_id);
+CREATE INDEX idx_kunjungan_didaftarkan    ON kunjungan (fk_didaftarkan_oleh);
 CREATE INDEX idx_kunjungan_status         ON kunjungan (status_kunjungan);
 CREATE INDEX idx_transaksi_pasien         ON transaksi_obat (fk_pasien_id);
 CREATE INDEX idx_transaksi_status         ON transaksi_obat (status_transaksi);

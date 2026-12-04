@@ -95,6 +95,45 @@ export function wajibTelepon(nilai, label = 'Nomor telepon') {
   return v;
 }
 
+function duaDigit(n) {
+  return String(n).padStart(2, '0');
+}
+
+/** tanggal hari ini dikurangi sejumlah tahun, format yyyy-mm-dd (waktu lokal) */
+export function batasUsia(tahun) {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() - tahun);
+  return `${d.getFullYear()}-${duaDigit(d.getMonth() + 1)}-${duaDigit(d.getDate())}`;
+}
+
+// batas usia pasien
+export const USIA_MIN_AKUN = 17;
+export const USIA_MIN_PASIEN = 1;
+export const PESAN_USIA_AKUN =
+  'Pendaftaran akun mandiri minimal berusia 17 tahun. Untuk pasien anak, silakan didaftarkan melalui akun orang tua/wali.';
+export const PESAN_USIA_PASIEN = 'Usia pasien minimal 1 tahun untuk pemeriksaan gigi.';
+
+/**
+ * biodata pasien dari form. usia_min 17 untuk pemilik akun, 1 untuk pasien lain (anak/keluarga/walk-in).
+ * field nama bisa 'nama_lengkap' (registrasi) atau 'nama_pasien'.
+ */
+export function wajibDataPasien(b, { fieldNama = 'nama_pasien', usiaMin = USIA_MIN_PASIEN, pesanUsia = PESAN_USIA_PASIEN } = {}) {
+  const tglLahir = wajibTanggal(b.tgl_lahir, 'Tanggal lahir');
+  if (tglLahir > batasUsia(0)) throw new ErrorAplikasi('Tanggal lahir tidak boleh melebihi hari ini.');
+  if (tglLahir > batasUsia(usiaMin)) throw new ErrorAplikasi(pesanUsia);
+  let alergi = opsiTeks(b.riwayat_alergi, 500);
+  if (!alergi) alergi = 'Tidak ada';
+  return {
+    nama: wajibTeks(b[fieldNama], 'Nama lengkap', { min: 3, maks: 120 }),
+    nik: wajibNik(b.nik),
+    tglLahir,
+    jk: wajibPilihan(b.jenis_kelamin, 'Jenis kelamin', ['L', 'P']),
+    telp: wajibTelepon(b.no_telepon),
+    alamat: wajibTeks(b.alamat, 'Alamat', { min: 5, maks: 500 }),
+    alergi,
+  };
+}
+
 /** checkbox dari form ('on') atau boolean dari json */
 export function nilaiBoolean(nilai) {
   return nilai === true || nilai === 'on' || nilai === 'true';
@@ -127,12 +166,9 @@ function cekSatuField(nilai, aturan, semuaData) {
     if (!/^[0-9+\-\s()]+$/.test(v) || digit.length < 9 || digit.length > 15) return 'Nomor telepon harus 9 sampai 15 digit angka.';
   }
   if (aturan.jenis === 'tanggal-lahir') {
-    const hariIni = new Date().toISOString().slice(0, 10);
-    if (v > hariIni) return 'Tanggal lahir tidak boleh melebihi hari ini.';
+    if (v > batasUsia(0)) return 'Tanggal lahir tidak boleh melebihi hari ini.';
     if (v < '1900-01-01') return 'Tanggal lahir tidak masuk akal.';
-    const batasMin = new Date();
-    batasMin.setMonth(batasMin.getMonth() - 6);
-    if (v > batasMin.toISOString().slice(0, 10)) return 'Pasien minimal berusia 6 bulan.';
+    if (aturan.usiaMin && v > batasUsia(aturan.usiaMin)) return aturan.pesanUsia;
   }
   if (aturan.jenis === 'angka') {
     const n = Number(v);
@@ -171,7 +207,7 @@ export const ATURAN = {
   },
   pasien: {
     nik: { label: 'NIK', wajib: true, jenis: 'nik' },
-    tgl_lahir: { label: 'Tanggal lahir', wajib: true, jenis: 'tanggal-lahir' },
+    tgl_lahir: { label: 'Tanggal lahir', wajib: true, jenis: 'tanggal-lahir', usiaMin: USIA_MIN_PASIEN, pesanUsia: PESAN_USIA_PASIEN },
     jenis_kelamin: { label: 'Jenis kelamin', wajib: true },
     no_telepon: { label: 'Nomor telepon', wajib: true, jenis: 'telepon' },
     alamat: { label: 'Alamat', wajib: true, min: 5, maks: 500 },
@@ -182,6 +218,14 @@ export const ATURAN = {
     email: { label: 'Email', wajib: true, jenis: 'email', domain: 'umum', maks: 150 },
     password: { label: 'Password', wajib: true, min: 8, maks: 72 },
     password2: { label: 'Ulangi password', wajib: true, samaDengan: 'password' },
+  },
+  // pemilik akun (registrasi & data pribadi) minimal 17 tahun
+  pemilikAkun: {
+    tgl_lahir: { label: 'Tanggal lahir', wajib: true, jenis: 'tanggal-lahir', usiaMin: USIA_MIN_AKUN, pesanUsia: PESAN_USIA_AKUN },
+  },
+  // pasien lain yang didaftarkan saat booking (anak / keluarga)
+  pasienLain: {
+    nama_pasien: { label: 'Nama pasien', wajib: true, min: 3, maks: 120 },
   },
   keluhan: {
     keluhan: { label: 'Keluhan', wajib: true, min: 5, maks: 1000 },

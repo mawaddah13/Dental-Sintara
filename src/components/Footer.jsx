@@ -8,7 +8,7 @@ const MENU_FOOTER = [
   { href: '/', label: 'Beranda' },
   { href: '/#layanan', label: 'Layanan Perawatan' },
   { href: '/#dokter', label: 'Dokter & Jadwal' },
-  { href: '/jadwal-dokter', label: 'Cari Jadwal Praktik' },
+  { href: '/jadwal-dokter', label: 'Dokter' },
   { href: '/obat', label: 'Apotek Klinik' },
 ];
 
