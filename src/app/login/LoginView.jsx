@@ -108,7 +108,7 @@ export default function LoginView({ tabAwal, next }) {
         <div className="animate-fade-up relative z-10">
           <h2 className="max-w-[440px] text-[32px] font-extrabold tracking-[-0.04em] md:text-[46px]">Satu akun untuk booking, antrean, dan resep Anda.</h2>
           <p className="mt-3.5 max-w-[420px] text-white/80">
-            Pasien mendaftar dengan email pribadi. Admin, resepsionis, dan dokter masuk memakai email resmi @dentalsintara.id.
+            Kelola jadwal konsultasi, pantau nomor antrean, dan akses riwayat perawatan gigi Anda dalam satu portal.
           </p>
         </div>
         <ToothArt id="auth" className="animate-melayang absolute -right-12 bottom-16 w-48 opacity-90 md:w-72" />

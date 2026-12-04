@@ -10,7 +10,7 @@ import { URUTAN } from '@/data/navigasi';
 import { apiTransaksi } from '@/lib/browser/api';
 
 function AksiPesanan({ t }) {
-  if (!TRANSAKSI_AKTIF.includes(t.status_transaksi)) return <span className="text-xs text-teks-pudar">Tidak ada aksi</span>;
+  if (!TRANSAKSI_AKTIF.includes(t.status_transaksi)) return <span className="hidden lg:inline text-teks-pudar">-</span>;
   const kurang = t.items.find((i) => i.jumlah > i.stok);
   let alasanKonfirmasi = null;
   if (kurang) alasanKonfirmasi = `Stok ${kurang.nama_obat} tersisa ${kurang.stok}, pesanan belum bisa dikonfirmasi.`;

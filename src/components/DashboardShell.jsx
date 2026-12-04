@@ -28,16 +28,43 @@ function gayaMenu(aktif, bahaya, kecil) {
   );
 }
 
-function ItemMenu({ href, label, icon: Ikon, aktif, bahaya, kecil, onClick }) {
+function gayaBadge(aktif) {
+  if (aktif) return 'bg-white text-navy';
+  return 'bg-biru text-white';
+}
+
+function ItemMenu({ href, label, icon: Ikon, aktif, bahaya, kecil, badge = 0, onClick }) {
+  const adaBadge = badge > 0;
   const isi = (
     <>
-      <Ikon className="size-5 shrink-0 transition-transform duration-300 ease-halus group-hover:translate-x-0.5" />
+      <span className="relative shrink-0">
+        <Ikon className="size-5 transition-transform duration-300 ease-halus group-hover:translate-x-0.5" />
+        {adaBadge && kecil && (
+          <span className="absolute -top-1.5 -right-2 hidden min-w-4 items-center justify-center rounded-full bg-biru px-1 text-[10px] leading-4 font-bold text-white ring-2 ring-white md:inline-flex">
+            {badge}
+          </span>
+        )}
+      </span>
       <span className={cn('flex-1 truncate', kecil && 'md:hidden')}>{label}</span>
+      {adaBadge && (
+        <span
+          className={cn(
+            'inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-bold',
+            gayaBadge(aktif),
+            kecil && 'md:hidden',
+          )}
+        >
+          {badge}
+        </span>
+      )}
       {aktif && <FiChevronRight className={cn('size-4 shrink-0 opacity-80', kecil && 'md:hidden')} />}
     </>
   );
   let judul;
-  if (kecil) judul = label;
+  if (kecil) {
+    judul = label;
+    if (adaBadge) judul = `${label} (${badge})`;
+  }
   if (href) {
     return (
       <Link href={href} className={gayaMenu(aktif, bahaya, kecil)} title={judul}>
@@ -56,7 +83,7 @@ function Garis() {
   return <div className="mx-2 my-3 h-px bg-gradient-to-r from-transparent via-navy/15 to-transparent" />;
 }
 
-export default function DashboardShell({ role, nama, sub, children }) {
+export default function DashboardShell({ role, nama, sub, badges = {}, children }) {
   const pathname = usePathname();
   const [kecil, setKecil] = useState(false);
   const [laciBuka, setLaciBuka] = useState(false);
@@ -154,7 +181,7 @@ export default function DashboardShell({ role, nama, sub, children }) {
 
         <nav className="grid gap-1">
           {menu.map((m) => (
-            <ItemMenu key={m.href} {...m} aktif={aktif === m.href} kecil={kecil} />
+            <ItemMenu key={m.href} {...m} aktif={aktif === m.href} kecil={kecil} badge={badges[m.href] || 0} />
           ))}
         </nav>
 

@@ -18,7 +18,6 @@ const CEK_NAMA = { wajib: true, min: 3, maks: 120 };
 const CEK_EMAIL_RESMI = { wajib: true, jenis: 'email', domain: 'resmi' };
 const CEK_PASSWORD_BARU = { wajib: true, min: 8, maks: 72 };
 const CEK_PASSWORD_OPSIONAL = { min: 8, maks: 72 };
-const PETUNJUK_PASSWORD = 'Kosongkan bila password tidak diubah. Disimpan sebagai hash bcrypt.';
 
 const FIELD_DOKTER_BARU = [
   { name: 'nama_lengkap', label: 'Nama lengkap & gelar', span: true, placeholder: 'drg. Nama Lengkap, Sp.KG', cek: CEK_NAMA },
@@ -50,13 +49,13 @@ const FIELD_UBAH_DOKTER = [
   { name: 'nama_lengkap', label: 'Nama lengkap & gelar', span: true, cek: CEK_NAMA },
   { name: 'spesialisasi', label: 'Spesialisasi', type: 'select', options: OPSI_SPESIALISASI, cek: { wajib: true } },
   { name: 'no_telepon', label: 'Nomor telepon', cek: { wajib: true, jenis: 'telepon' } },
-  { name: 'password', label: 'Password baru (opsional)', type: 'password', span: true, hint: PETUNJUK_PASSWORD, cek: CEK_PASSWORD_OPSIONAL },
+  { name: 'password', label: 'Password baru (opsional)', type: 'password', span: true, cek: CEK_PASSWORD_OPSIONAL },
   { name: 'status_aktif', label: 'Menerima pasien (tampil di jadwal publik)', type: 'checkbox', span: true },
 ];
 
 const FIELD_UBAH_AKUN = [
   { name: 'nama_lengkap', label: 'Nama lengkap', span: true, cek: CEK_NAMA },
-  { name: 'password', label: 'Password baru (opsional)', type: 'password', span: true, hint: PETUNJUK_PASSWORD, cek: CEK_PASSWORD_OPSIONAL },
+  { name: 'password', label: 'Password baru (opsional)', type: 'password', span: true, cek: CEK_PASSWORD_OPSIONAL },
 ];
 
 /** alasan tombol nonaktifkan tidak bisa dipakai (null bila bisa) */
