@@ -2,7 +2,8 @@
 
 // tampilan login + registrasi pasien. pemeriksaan input dilakukan sebelum dikirim ke server action
 import { useState } from 'react';
-import { FiArrowLeft, FiLock } from 'react-icons/fi';
+import Link from 'next/link';
+import { FiArrowRight } from 'react-icons/fi';
 import { loginAction, registerAction } from '@/app/action/auth';
 import { ToothArt } from '@/components/Art';
 import Logo from '@/components/Logo';
@@ -11,7 +12,6 @@ import { Button, Field, cn } from '@/components/ui';
 import { useForm } from '@/lib/browser/aksi';
 import { ATURAN } from '@/lib/validasi';
 
-const AKUN_DEMO = ['admin@dentalsintara.id', 'resepsionis@dentalsintara.id', 'dr.hanni@dentalsintara.id', 'salwalahamuddin@gmail.com'];
 const ATURAN_DAFTAR = { ...ATURAN.daftar, ...ATURAN.pasien };
 
 function FormMasuk({ next }) {
@@ -32,9 +32,6 @@ function FormMasuk({ next }) {
       <Button type="submit" className="mt-2 w-full" disabled={sedangProses}>
         {teks}
       </Button>
-      <p className="text-xs leading-relaxed text-teks-pudar">
-        Akun demo (password <b className="text-teks-sedang">sintara123</b>): {AKUN_DEMO.join(', ')}
-      </p>
     </form>
   );
 }
@@ -101,9 +98,14 @@ export default function LoginView({ tabAwal, next }) {
   let info = TAB[0];
   if (tab === 'daftar') info = TAB[1];
 
+  const pindahKeMasuk = () => {
+    setTab('masuk');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   return (
     <div className="grid min-h-screen lg:grid-cols-2">
-      <aside className="relative flex min-h-[260px] flex-col justify-between overflow-hidden bg-[radial-gradient(70%_60%_at_80%_10%,rgba(124,196,255,0.55),transparent_60%),radial-gradient(60%_50%_at_10%_100%,rgba(34,184,207,0.45),transparent_60%),linear-gradient(160deg,var(--biru-tua),var(--biru-hover)_70%,var(--biru-utama))] p-8 text-white md:p-10">
+      <aside className="relative flex min-h-[260px] flex-col justify-between overflow-hidden bg-[radial-gradient(70%_60%_at_80%_10%,rgba(124,196,255,0.55),transparent_60%),radial-gradient(60%_50%_at_10%_100%,rgba(34,184,207,0.45),transparent_60%),linear-gradient(160deg,var(--biru-tua),var(--biru-hover)_70%,var(--biru-utama))] p-8 text-white md:p-10 lg:sticky lg:top-0 lg:h-screen">
         <Logo light />
         <div className="animate-fade-up relative z-10">
           <h2 className="max-w-[440px] text-[32px] font-extrabold tracking-[-0.04em] md:text-[46px]">Satu akun untuk booking, antrean, dan resep Anda.</h2>
@@ -112,17 +114,12 @@ export default function LoginView({ tabAwal, next }) {
           </p>
         </div>
         <ToothArt id="auth" className="animate-melayang absolute -right-12 bottom-16 w-48 opacity-90 md:w-72" />
-        <p className="relative flex items-center gap-2 text-[13px] text-white/65">
-          <FiLock /> Password disimpan dalam bentuk hash bcrypt.
-        </p>
+        <div aria-hidden="true" />
       </aside>
 
       <main className="grid place-items-center px-5 py-10">
         <div className="glass-pekat animate-pop-in w-full max-w-[520px] rounded-[32px] p-6 md:p-8">
-          <Button href="/" variant="hantu" size="sm" className="-ml-2.5">
-            <FiArrowLeft /> Beranda
-          </Button>
-          <h1 className="mt-4 text-[28px] font-extrabold tracking-tight">{info.judul}</h1>
+          <h1 className="text-[28px] font-extrabold tracking-tight">{info.judul}</h1>
           <p className="mt-1 text-[13px] text-teks-pudar">{info.sub}</p>
 
           {/* pilihan tab dengan latar yang bergeser halus */}
@@ -149,6 +146,22 @@ export default function LoginView({ tabAwal, next }) {
 
           {tab === 'masuk' && <FormMasuk next={next} />}
           {tab === 'daftar' && <FormDaftar />}
+
+          <div className="mt-6 border-t border-navy/8 pt-4 text-center">
+            {tab === 'masuk' && (
+              <Link href="/" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-teks-sedang transition-colors hover:text-biru">
+                Jelajahi klinik sebagai tamu <FiArrowRight className="size-3.5" />
+              </Link>
+            )}
+            {tab === 'daftar' && (
+              <p className="text-[13px] text-teks-pudar">
+                Sudah punya akun?{' '}
+                <button type="button" onClick={pindahKeMasuk} className="font-semibold text-biru transition-colors hover:underline">
+                  Masuk ke akun Anda
+                </button>
+              </p>
+            )}
+          </div>
         </div>
       </main>
     </div>
