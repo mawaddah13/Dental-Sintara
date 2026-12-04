@@ -1,11 +1,11 @@
-// kerangka portal pasien (sidebar)
+// kerangka halaman akun saya milik pasien (sidebar)
 import DashboardShell from '@/components/DashboardShell';
 import { wajibLoginHalaman } from '@/lib/sesi';
 import { ambilProfilPasien } from '@/lib/query';
 
 export const dynamic = 'force-dynamic';
 
-export default async function PortalLayout({ children }) {
+export default async function AkunLayout({ children }) {
   const sesi = await wajibLoginHalaman('pasien');
   const profil = await ambilProfilPasien(sesi.uid);
   let nama = sesi.nama;

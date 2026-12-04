@@ -6,6 +6,25 @@ export const SPESIALISASI = ['Gigi Umum', 'Konservasi Gigi', 'Ortodonti', 'Estet
 
 export const HARI = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
+// sesi praktik tetap. senin-jumat buka 08.00-19.00, sabtu 09.00-17.00, minggu tutup
+export const SESI_HARI_KERJA = ['08:00-10:00', '10:00-12:00', '12:00-14:00', '14:00-16:00', '16:00-18:00', '18:00-19:00'];
+export const SESI_SABTU = ['09:00-11:00', '11:00-13:00', '13:00-15:00', '15:00-17:00'];
+
+// kuota tetap per sesi (estimasi 60 menit per pasien)
+export const KUOTA_SESI = 2;
+
+/** daftar sesi yang boleh dipilih untuk hari tertentu */
+export function sesiUntukHari(hari) {
+  if (hari === 'Sabtu') return SESI_SABTU;
+  if (HARI.includes(hari)) return SESI_HARI_KERJA;
+  return [];
+}
+
+/** label sesi untuk tampilan, contoh '08:00-10:00' menjadi '08:00 - 10:00' */
+export function labelSesi(sesi) {
+  return sesi.replace('-', ' - ');
+}
+
 export const KATEGORI_OBAT = ['Analgesik', 'Antibiotik', 'Antiseptik Mulut', 'Perawatan Gigi'];
 
 export const STOK_MENIPIS = 10;

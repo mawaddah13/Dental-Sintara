@@ -229,7 +229,7 @@ export function NomorAntrean({ nomor, className }) {
   );
 }
 
-/** kartu angka ringkasan. bisa memakai href (tautan) atau onClick (filter langsung) */
+/** kartu angka ringkasan. bisa memakai href (tautan) atau fungsi klik (filter langsung) */
 export function Kpi({ icon, value, label, href, onClick, gelap, aktif }) {
   let gayaIkon = 'bg-biru/10 text-biru';
   let gayaLabel = 'text-teks-pudar';

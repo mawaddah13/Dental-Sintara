@@ -53,12 +53,12 @@ export async function wajibLoginHalaman(role) {
 }
 
 /**
- * id pasien dari user_id.
+ * id pasien dari fk_user_id.
  * dipanggil dari halaman (default): profil tidak ada -> diarahkan ke /login
- * dipanggil dari api route ({ dariHalaman: false }): tetap melempar error 404
+ * dipanggil dari api route (dari_halaman = false): tetap melempar error 404
  */
 export async function idPasien(userId, { dariHalaman = true } = {}) {
-  const row = await satu('SELECT id FROM pasien WHERE user_id = $1', [userId]);
+  const row = await satu('SELECT id FROM pasien WHERE fk_user_id = $1', [userId]);
   if (!row) {
     if (dariHalaman) redirect('/login');
     throw new ErrorAplikasi('Profil pasien tidak ditemukan.', 404);
@@ -67,7 +67,7 @@ export async function idPasien(userId, { dariHalaman = true } = {}) {
 }
 
 export async function idDokter(userId, { dariHalaman = true } = {}) {
-  const row = await satu('SELECT id FROM dokter WHERE user_id = $1', [userId]);
+  const row = await satu('SELECT id FROM dokter WHERE fk_user_id = $1', [userId]);
   if (!row) {
     if (dariHalaman) redirect('/login');
     throw new ErrorAplikasi('Profil dokter tidak ditemukan.', 404);

@@ -12,8 +12,8 @@ export function TombolTambahKeranjang({ obat, isPasien }) {
   const tampilkan = useNotifikasi();
 
   if (obat.butuh_resep) {
-    let tujuan = '/login?next=/portal/riwayat';
-    if (isPasien) tujuan = '/portal/riwayat';
+    let tujuan = '/login?next=/akun/riwayat';
+    if (isPasien) tujuan = '/akun/riwayat';
     return (
       <Button size="sm" variant="lembut" href={tujuan}>
         Tebus resep

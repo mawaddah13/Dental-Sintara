@@ -1,6 +1,6 @@
 // master data admin: jadwal praktik, katalog layanan gigi, master obat
 import { satu, transaksiDb } from '../db';
-import { HARI, KATEGORI_OBAT, KUNJUNGAN_AKTIF, SPESIALISASI, TRANSAKSI_AKTIF } from '../konstanta';
+import { HARI, KATEGORI_OBAT, KUNJUNGAN_AKTIF, KUOTA_SESI, SPESIALISASI, TRANSAKSI_AKTIF, sesiUntukHari } from '../konstanta';
 import {
   ErrorAplikasi,
   booleanBawaan,
@@ -8,39 +8,41 @@ import {
   opsiTeks,
   wajibAngka,
   wajibBulat,
-  wajibJam,
   wajibPilihan,
   wajibTeks,
 } from '../validasi';
 
-/* jadwal praktik (br-03: bentrok jadwal dicegah trigger database) */
+/* jadwal praktik (br-03: bentrok jadwal dicegah trigger database, jam dibatasi sesi tetap) */
 
+/**
+ * data jadwal dari form. jam diambil dari pilihan sesi (contoh '08:00-10:00') lalu dipecah
+ * menjadi jam_mulai & jam_selesai. kuota selalu 2 pasien per sesi.
+ */
 function dataJadwal(b) {
-  const d = [
-    wajibBulat(b.dokter_id, 'Dokter', { min: 1 }),
-    wajibPilihan(b.hari_praktik, 'Hari praktik', HARI),
-    wajibJam(b.jam_mulai, 'Jam mulai'),
-    wajibJam(b.jam_selesai, 'Jam selesai'),
-    wajibBulat(b.kuota_harian, 'Kuota harian', { min: 1, maks: 100 }),
-    wajibPilihan(b.status_jadwal || 'aktif', 'Status jadwal', ['aktif', 'nonaktif']),
-  ];
-  if (d[3] <= d[2]) throw new ErrorAplikasi('Jam selesai harus lebih besar dari jam mulai.');
-  return d;
+  const dokterId = wajibBulat(b.fk_dokter_id, 'Dokter', { min: 1 });
+  const hari = wajibPilihan(b.hari_praktik, 'Hari praktik', HARI);
+  let sesi = b.sesi;
+  if (!sesi && b.jam_mulai && b.jam_selesai) sesi = `${String(b.jam_mulai).slice(0, 5)}-${String(b.jam_selesai).slice(0, 5)}`;
+  if (!sesiUntukHari(hari).includes(sesi)) {
+    throw new ErrorAplikasi(`Sesi praktik tidak valid untuk hari ${hari}. Pilih salah satu sesi yang tersedia.`);
+  }
+  const [jamMulai, jamSelesai] = sesi.split('-');
+  const status = wajibPilihan(b.status_jadwal || 'aktif', 'Status jadwal', ['aktif', 'nonaktif']);
+  return [dokterId, hari, jamMulai, jamSelesai, KUOTA_SESI, status];
 }
 
-/** id kosong = tambah, id terisi = ubah */
 export async function simpanJadwal(id, b) {
   const nilai = dataJadwal(b);
   if (!id) {
     await satu(
-      `INSERT INTO jadwal_layanan (dokter_id, hari_praktik, jam_mulai, jam_selesai, kuota_harian, status_jadwal)
+      `INSERT INTO jadwal_layanan (fk_dokter_id, hari_praktik, jam_mulai, jam_selesai, kuota_harian, status_jadwal)
        VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
       nilai,
     );
     return { message: 'Jadwal praktik berhasil ditambahkan.' };
   }
   const row = await satu(
-    `UPDATE jadwal_layanan SET dokter_id = $2, hari_praktik = $3, jam_mulai = $4, jam_selesai = $5, kuota_harian = $6, status_jadwal = $7
+    `UPDATE jadwal_layanan SET fk_dokter_id = $2, hari_praktik = $3, jam_mulai = $4, jam_selesai = $5, kuota_harian = $6, status_jadwal = $7
       WHERE id = $1 RETURNING id`,
     [id, ...nilai],
   );
@@ -58,7 +60,7 @@ export async function hapusJadwal(id) {
     const { rows } = await c.query(`SELECT id FROM jadwal_layanan WHERE id = $1 FOR UPDATE`, [id]);
     if (rows.length === 0) throw new ErrorAplikasi('Jadwal tidak ditemukan.', 404);
     const { rows: aktif } = await c.query(
-      `SELECT COUNT(*)::INT AS jumlah FROM kunjungan WHERE jadwal_id = $1 AND status_kunjungan = ANY($2::TEXT[])`,
+      `SELECT COUNT(*)::INT AS jumlah FROM kunjungan WHERE fk_jadwal_id = $1 AND status_kunjungan = ANY($2::TEXT[])`,
       [id, KUNJUNGAN_AKTIF],
     );
     if (aktif[0].jumlah > 0) {
@@ -149,8 +151,8 @@ export async function hapusObat(id) {
     if (rows.length === 0) throw new ErrorAplikasi('Obat tidak ditemukan.', 404);
     const { rows: aktif } = await c.query(
       `SELECT COUNT(DISTINCT t.id)::INT AS jumlah
-         FROM detail_transaksi_obat dt JOIN transaksi_obat t ON t.id = dt.transaksi_id
-        WHERE dt.obat_id = $1 AND t.status_transaksi = ANY($2::TEXT[])`,
+         FROM detail_transaksi_obat dt JOIN transaksi_obat t ON t.id = dt.fk_transaksi_id
+        WHERE dt.fk_obat_id = $1 AND t.status_transaksi = ANY($2::TEXT[])`,
       [id, TRANSAKSI_AKTIF],
     );
     if (aktif[0].jumlah > 0) {

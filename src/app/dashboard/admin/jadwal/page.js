@@ -17,6 +17,10 @@ export default async function AdminJadwalPage({ searchParams }) {
   };
   let dokterId = null;
   if (filter.dokter) dokterId = Number(filter.dokter);
-  const jadwal = await daftarJadwalAdmin({ dokterId, hari: filter.hari, urut: filter.urut });
-  return <JadwalAdminView filter={filter} jadwal={jadwal} dokter={dokter} />;
+  const [jadwal, semuaJadwal] = await Promise.all([daftarJadwalAdmin({ dokterId, hari: filter.hari, urut: filter.urut }), daftarJadwalAdmin()]);
+  // semua jadwal aktif (tanpa filter) dipakai modal untuk menandai sesi yang sudah ada jadwalnya
+  const jadwalAktif = semuaJadwal
+    .filter((j) => j.status_jadwal === 'aktif')
+    .map((j) => ({ id: j.id, fk_dokter_id: j.fk_dokter_id, hari_praktik: j.hari_praktik, jam_mulai: j.jam_mulai, jam_selesai: j.jam_selesai }));
+  return <JadwalAdminView filter={filter} jadwal={jadwal} jadwalAktif={jadwalAktif} dokter={dokter} />;
 }

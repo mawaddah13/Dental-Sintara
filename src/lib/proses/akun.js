@@ -48,7 +48,7 @@ export async function daftarPasien(b) {
       [p.nama, email, hash],
     );
     await c.query(
-      `INSERT INTO pasien (user_id, nik, nama_pasien, tgl_lahir, jenis_kelamin, no_telepon, alamat, riwayat_alergi)
+      `INSERT INTO pasien (fk_user_id, nik, nama_pasien, tgl_lahir, jenis_kelamin, no_telepon, alamat, riwayat_alergi)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
       [rows[0].id, p.nik, p.nama, p.tglLahir, p.jk, p.telp, p.alamat, p.alergi],
     );
@@ -60,7 +60,7 @@ export async function daftarPasien(b) {
 function tujuanSetelahLogin(role, next) {
   const awal = halamanAwal(role);
   if (typeof next !== 'string' || !next.startsWith('/') || next.startsWith('//')) return awal;
-  if (role === 'pasien' && /^\/(portal|keranjang|obat|jadwal-dokter)?(\/|\?|$)/.test(next)) return next;
+  if (role === 'pasien' && /^\/(akun|keranjang|obat|jadwal-dokter)?(\/|\?|$)/.test(next)) return next;
   if (role !== 'pasien' && next.startsWith(awal)) return next;
   return awal;
 }
@@ -82,7 +82,7 @@ export async function simpanProfilPasien(userId, b) {
   await transaksiDb(async (c) => {
     const { rowCount } = await c.query(
       `UPDATE pasien SET nama_pasien = $2, nik = $3, tgl_lahir = $4, jenis_kelamin = $5, no_telepon = $6, alamat = $7, riwayat_alergi = $8
-        WHERE user_id = $1`,
+        WHERE fk_user_id = $1`,
       [userId, p.nama, p.nik, p.tglLahir, p.jk, p.telp, p.alamat, p.alergi],
     );
     if (rowCount === 0) throw new ErrorAplikasi('Profil pasien tidak ditemukan.', 404);
@@ -94,12 +94,12 @@ export async function simpanProfilPasien(userId, b) {
 /** jumlah kunjungan / pesanan obat yang belum selesai milik akun (pasien atau dokter) */
 async function hitungProsesAktif(c, userId) {
   const { rows } = await c.query(
-    `SELECT (COALESCE((SELECT COUNT(*) FROM kunjungan k JOIN pasien p ON p.id = k.pasien_id
-                        WHERE p.user_id = $1 AND k.status_kunjungan = ANY($2::TEXT[])), 0)
-           + COALESCE((SELECT COUNT(*) FROM transaksi_obat t JOIN pasien p ON p.id = t.pasien_id
-                        WHERE p.user_id = $1 AND t.status_transaksi = ANY($3::TEXT[])), 0)
-           + COALESCE((SELECT COUNT(*) FROM kunjungan k JOIN dokter d ON d.id = k.dokter_id
-                        WHERE d.user_id = $1 AND k.status_kunjungan = ANY($2::TEXT[])), 0))::INT AS jumlah`,
+    `SELECT (COALESCE((SELECT COUNT(*) FROM kunjungan k JOIN pasien p ON p.id = k.fk_pasien_id
+                        WHERE p.fk_user_id = $1 AND k.status_kunjungan = ANY($2::TEXT[])), 0)
+           + COALESCE((SELECT COUNT(*) FROM transaksi_obat t JOIN pasien p ON p.id = t.fk_pasien_id
+                        WHERE p.fk_user_id = $1 AND t.status_transaksi = ANY($3::TEXT[])), 0)
+           + COALESCE((SELECT COUNT(*) FROM kunjungan k JOIN dokter d ON d.id = k.fk_dokter_id
+                        WHERE d.fk_user_id = $1 AND k.status_kunjungan = ANY($2::TEXT[])), 0))::INT AS jumlah`,
     [userId, KUNJUNGAN_AKTIF, TRANSAKSI_AKTIF],
   );
   return rows[0].jumlah;
@@ -127,7 +127,7 @@ export async function buatDokter(b) {
       [nama, email, hash],
     );
     const { rows } = await c.query(
-      `INSERT INTO dokter (user_id, kode_dokter, nama_dokter, spesialisasi, no_telepon) VALUES ($1, $2, $3, $4, $5)
+      `INSERT INTO dokter (fk_user_id, kode_dokter, nama_dokter, spesialisasi, no_telepon) VALUES ($1, $2, $3, $4, $5)
        RETURNING id, nama_dokter`,
       [ur[0].id, kode, nama, spesialisasi, telp],
     );
@@ -146,9 +146,9 @@ export async function ubahDokter(dokterId, b) {
   if (b.password) hash = await bcrypt.hash(wajibPassword(b.password), PUTARAN_HASH);
 
   await transaksiDb(async (c) => {
-    const { rows } = await c.query(`SELECT user_id, status_aktif FROM dokter WHERE id = $1 FOR UPDATE`, [dokterId]);
+    const { rows } = await c.query(`SELECT fk_user_id, status_aktif FROM dokter WHERE id = $1 FOR UPDATE`, [dokterId]);
     if (rows.length === 0) throw new ErrorAplikasi('Dokter tidak ditemukan.', 404);
-    const userId = rows[0].user_id;
+    const userId = rows[0].fk_user_id;
     if (rows[0].status_aktif && !terimaPasien) tolakBilaAdaProses(await hitungProsesAktif(c, userId), 'menghentikan penerimaan pasien');
     await c.query(`UPDATE dokter SET nama_dokter = $2, spesialisasi = $3, no_telepon = $4, status_aktif = $5 WHERE id = $1`, [
       dokterId,
@@ -184,8 +184,8 @@ export async function ubahAkun(id, b) {
     const { rows } = await c.query(`SELECT role FROM users WHERE id = $1 FOR UPDATE`, [id]);
     if (rows.length === 0) throw new ErrorAplikasi('Pengguna tidak ditemukan.', 404);
     await c.query(`UPDATE users SET nama_lengkap = $2 WHERE id = $1`, [id, nama]);
-    if (rows[0].role === 'dokter') await c.query(`UPDATE dokter SET nama_dokter = $2 WHERE user_id = $1`, [id, nama]);
-    if (rows[0].role === 'pasien') await c.query(`UPDATE pasien SET nama_pasien = $2 WHERE user_id = $1`, [id, nama]);
+    if (rows[0].role === 'dokter') await c.query(`UPDATE dokter SET nama_dokter = $2 WHERE fk_user_id = $1`, [id, nama]);
+    if (rows[0].role === 'pasien') await c.query(`UPDATE pasien SET nama_pasien = $2 WHERE fk_user_id = $1`, [id, nama]);
     if (hash) await c.query(`UPDATE users SET password_hash = $2 WHERE id = $1`, [id, hash]);
   });
   if (hash) return { message: 'Data pengguna & password diperbarui.' };

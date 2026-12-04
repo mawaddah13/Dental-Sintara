@@ -3,7 +3,7 @@ import { Pool, types } from 'pg';
 
 // kolom date dikembalikan sebagai teks 'yyyy-mm-dd' agar tidak bergeser zona waktu
 types.setTypeParser(1082, (v) => v);
-// kolom bigint & numeric dikembalikan sebagai number
+// hasil count(*) & kolom numeric dikembalikan sebagai number
 types.setTypeParser(20, (v) => parseInt(v, 10));
 types.setTypeParser(1700, (v) => parseFloat(v));
 

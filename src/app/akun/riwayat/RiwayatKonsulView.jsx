@@ -42,7 +42,7 @@ function KartuRiwayat({ r, index }) {
         {r.resep.length === 0 && <p className="text-[13px] text-teks-pudar">Tidak ada obat yang diresepkan pada kunjungan ini.</p>}
         <ul className="grid gap-2">
           {r.resep.map((o) => (
-            <li key={o.obat_id} className="flex flex-wrap items-center justify-between gap-2 border-b border-navy/6 pb-2 text-sm last:border-0 last:pb-0">
+            <li key={o.fk_obat_id} className="flex flex-wrap items-center justify-between gap-2 border-b border-navy/6 pb-2 text-sm last:border-0 last:pb-0">
               <div>
                 <div className="font-semibold">{o.nama_obat}</div>
                 <div className="text-xs text-teks-pudar">{o.dosis}</div>
@@ -67,7 +67,7 @@ export default function RiwayatKonsulView({ filter, riwayat }) {
       <PageHeader title="Riwayat konsul" subtitle="Hasil pemeriksaan dan resep dari setiap kunjungan yang sudah selesai." />
       <Card className="mb-5 p-4 md:p-4">
         <FilterBar
-          action="/portal/riwayat"
+          action="/akun/riwayat"
           values={filter}
           fields={[
             { name: 'dari', label: 'Dari tanggal', type: 'date' },

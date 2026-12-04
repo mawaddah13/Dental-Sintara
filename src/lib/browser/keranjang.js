@@ -3,9 +3,10 @@
 // keranjang obat pasien (disimpan di localstorage browser)
 import { useEffect, useState } from 'react';
 
-const KEY = 'ds_cart';
+// nama kunci diganti supaya isi keranjang versi lama (kolom obat_id) tidak terbaca
+const KEY = 'ds_keranjang';
 const EVENT = 'ds-cart-change';
-const KOSONG = { kunjungan_id: null, kode_kunjungan: null, items: [] };
+const KOSONG = { fk_kunjungan_id: null, kode_kunjungan: null, items: [] };
 
 export function bacaKeranjang() {
   try {
@@ -32,12 +33,12 @@ export function kosongkanKeranjang() {
 
 export function tambahKeKeranjang(obat) {
   const keranjang = bacaKeranjang();
-  const ada = keranjang.items.find((i) => i.obat_id === obat.id);
+  const ada = keranjang.items.find((i) => i.fk_obat_id === obat.id);
   if (ada) {
     ada.jumlah = Math.min(ada.jumlah + 1, obat.stok);
   } else {
     keranjang.items.push({
-      obat_id: obat.id,
+      fk_obat_id: obat.id,
       nama_obat: obat.nama_obat,
       satuan: obat.satuan,
       harga: Number(obat.harga),
@@ -52,7 +53,7 @@ export function tambahKeKeranjang(obat) {
 
 export function ubahJumlah(obatId, delta) {
   const keranjang = bacaKeranjang();
-  const item = keranjang.items.find((i) => i.obat_id === obatId);
+  const item = keranjang.items.find((i) => i.fk_obat_id === obatId);
   if (!item) return;
   let maks = item.stok;
   if (item.maks_resep !== null && item.maks_resep !== undefined) maks = Math.min(item.stok, item.maks_resep);
@@ -62,9 +63,9 @@ export function ubahJumlah(obatId, delta) {
 
 export function hapusItem(obatId) {
   const keranjang = bacaKeranjang();
-  keranjang.items = keranjang.items.filter((i) => i.obat_id !== obatId);
+  keranjang.items = keranjang.items.filter((i) => i.fk_obat_id !== obatId);
   if (!keranjang.items.some((i) => i.dari_resep)) {
-    keranjang.kunjungan_id = null;
+    keranjang.fk_kunjungan_id = null;
     keranjang.kode_kunjungan = null;
   }
   tulisKeranjang(keranjang);
@@ -88,7 +89,7 @@ export function tebusResep(kunjungan, items) {
     if (i.butuh_resep) maksResep = i.jumlah;
     siap.push({ ...i, jumlah: Math.min(i.jumlah, i.stok), dari_resep: true, maks_resep: maksResep });
   }
-  if (siap.length) tulisKeranjang({ kunjungan_id: kunjungan.id, kode_kunjungan: kunjungan.kode_kunjungan, items: siap });
+  if (siap.length) tulisKeranjang({ fk_kunjungan_id: kunjungan.id, kode_kunjungan: kunjungan.kode_kunjungan, items: siap });
   return { masuk, habis };
 }
 

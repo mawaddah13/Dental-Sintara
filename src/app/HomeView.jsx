@@ -95,7 +95,7 @@ export default function HomeView({ isPasien, bookingHref, layanan, statistik, do
   let tautanDaftar = '/login?tab=daftar';
   let labelDaftar = 'Daftar sebagai pasien';
   if (isPasien) {
-    tautanDaftar = '/portal/jadwal';
+    tautanDaftar = '/akun/jadwal';
     labelDaftar = 'Booking jadwal';
   }
   return (
@@ -108,7 +108,7 @@ export default function HomeView({ isPasien, bookingHref, layanan, statistik, do
               <span className="grid size-6 place-items-center rounded-full bg-biru text-white">
                 <FaTooth size={11} />
               </span>
-              Booking online dengan kuota harian terpantau
+              Booking online per sesi, kuota terpantau
             </span>
             <h1 className="mt-6 mb-5 bg-gradient-to-b from-navy via-biru to-es bg-clip-text text-[46px] leading-[0.95] font-extrabold tracking-[-0.045em] text-transparent uppercase sm:text-[64px] lg:text-[88px]">
               Senyum sehat, jadwal tepat

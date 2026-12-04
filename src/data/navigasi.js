@@ -33,10 +33,10 @@ export const ROLE_LABEL = {
 
 export const SIDEBAR_MENU = {
   pasien: [
-    { href: '/portal', label: 'Data Pribadi', icon: FiUser },
-    { href: '/portal/jadwal', label: 'Jadwal & Antrean', icon: FiCalendar },
-    { href: '/portal/riwayat', label: 'Riwayat Konsul', icon: FiFileText },
-    { href: '/portal/pembelian', label: 'Pembelian Obat', icon: FiShoppingBag },
+    { href: '/akun', label: 'Data Pribadi', icon: FiUser },
+    { href: '/akun/jadwal', label: 'Jadwal & Antrean', icon: FiCalendar },
+    { href: '/akun/riwayat', label: 'Riwayat Konsul', icon: FiFileText },
+    { href: '/akun/pembelian', label: 'Pembelian Obat', icon: FiShoppingBag },
   ],
   resepsionis: [
     { href: '/dashboard/resepsionis', label: 'Antrean Hari Ini', icon: FiGrid },
@@ -124,10 +124,10 @@ export const URUTAN = {
   ],
 };
 
-/** tautan booking: pasien langsung ke portal, tamu diarahkan login dulu */
+/** tautan booking: pasien langsung ke akun saya, tamu diarahkan login dulu */
 export function tautanBooking(isPasien, dokterId) {
-  let tujuan = '/portal/jadwal';
-  if (dokterId) tujuan = `/portal/jadwal?dokter=${dokterId}`;
+  let tujuan = '/akun/jadwal';
+  if (dokterId) tujuan = `/akun/jadwal?dokter=${dokterId}`;
   if (isPasien) return tujuan;
   return `/login?next=${encodeURIComponent(tujuan)}`;
 }

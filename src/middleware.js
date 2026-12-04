@@ -6,7 +6,7 @@ import { NAMA_COOKIE, cekToken, halamanAwal } from './lib/token';
 const HALAMAN_PUBLIK = ['/', '/jadwal-dokter', '/obat'];
 
 const HALAMAN_TERLINDUNG = [
-  { awalan: '/portal', role: 'pasien' },
+  { awalan: '/akun', role: 'pasien' },
   { awalan: '/keranjang', role: 'pasien' },
   { awalan: '/dashboard/admin', role: 'admin' },
   { awalan: '/dashboard/resepsionis', role: 'resepsionis' },

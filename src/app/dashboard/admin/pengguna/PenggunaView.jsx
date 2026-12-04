@@ -144,7 +144,7 @@ function ModalUbah({ data, adminId, onClose }) {
         title="Ubah profil dokter"
         subtitle={data.email}
         action={simpanDokterAction}
-        hidden={{ id: data.dokter_id }}
+        hidden={{ id: data.fk_dokter_id }}
         initial={{ nama_lengkap: data.nama_lengkap, spesialisasi: data.spesialisasi, no_telepon: data.telp_dokter, status_aktif: data.status_aktif }}
         fields={FIELD_UBAH_DOKTER}
         footerKiri={tombolStatus}

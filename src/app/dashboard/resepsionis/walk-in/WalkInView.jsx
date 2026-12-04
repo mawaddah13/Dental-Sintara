@@ -10,8 +10,8 @@ import { useForm } from '@/lib/browser/aksi';
 import { ATURAN } from '@/lib/validasi';
 import { jam, tanggal, tanggalHari } from '@/lib/format';
 
-const ATURAN_SESI = { jadwal_id: { label: 'Sesi dokter', wajib: true }, ...ATURAN.keluhan };
-const ATURAN_LAMA = { pasien_id: { label: 'Pasien', wajib: true }, ...ATURAN_SESI };
+const ATURAN_SESI = { fk_jadwal_id: { label: 'Sesi dokter', wajib: true }, ...ATURAN.keluhan };
+const ATURAN_LAMA = { fk_pasien_id: { label: 'Pasien', wajib: true }, ...ATURAN_SESI };
 const ATURAN_BARU = { nama_pasien: { label: 'Nama pasien', wajib: true, min: 3, maks: 120 }, ...ATURAN.pasien, ...ATURAN_SESI };
 
 const PILIHAN_MODE = [
@@ -20,8 +20,8 @@ const PILIHAN_MODE = [
 ];
 
 function susunData(mode, data) {
-  const payload = { jadwal_id: Number(data.jadwal_id), keluhan: data.keluhan };
-  if (mode === 'lama') payload.pasien_id = Number(data.pasien_id);
+  const payload = { fk_jadwal_id: Number(data.fk_jadwal_id), keluhan: data.keluhan };
+  if (mode === 'lama') payload.fk_pasien_id = Number(data.fk_pasien_id);
   else payload.pasien_baru = data;
   return payload;
 }
@@ -32,10 +32,10 @@ function CariPasienLama({ terpilih, onPilih, error }) {
   if (terpilih) idTerpilih = terpilih.id;
   return (
     <div className="animate-fade-in grid gap-3">
-      <input type="hidden" name="pasien_id" value={idTerpilih} />
+      <input type="hidden" name="fk_pasien_id" value={idTerpilih} />
       <Field label="Cari nama, NIK, atau No. rekam medis">
         <div className="relative">
-          <input className="input pr-10" value={kata} onChange={(e) => setKata(e.target.value)} placeholder="Contoh: DS-RM-2026001" aria-invalid={Boolean(error)} />
+          <input className="input pr-10" value={kata} onChange={(e) => setKata(e.target.value)} placeholder="Contoh: DS-RM-1 atau nama pasien" aria-invalid={Boolean(error)} />
           <FiSearch className="absolute top-3.5 right-3.5 text-[#9aabc7]" />
         </div>
       </Field>
@@ -157,7 +157,7 @@ export default function WalkInView({ hariIni, sesi }) {
               ))}
             </div>
           </CardHead>
-          {mode === 'lama' && <CariPasienLama terpilih={pasien} onPilih={setPasien} error={errors.pasien_id} />}
+          {mode === 'lama' && <CariPasienLama terpilih={pasien} onPilih={setPasien} error={errors.fk_pasien_id} />}
           {mode === 'baru' && <IsianPasienBaru errors={errors} />}
         </Card>
 
@@ -166,29 +166,30 @@ export default function WalkInView({ hariIni, sesi }) {
           <div className="grid gap-2">
             <span className="text-[13px] font-semibold text-teks-sedang">Sesi dokter hari ini</span>
             {sesi.map((s) => {
-              const penuh = s.sisa_kuota <= 0;
+              const penuh = s.sisa_kuota <= 0 || s.sudah_lewat;
               return (
                 <label
                   key={s.id}
                   className={cn(
                     'flex items-center gap-3 rounded-2xl border border-navy/10 bg-white/70 px-4 py-3 text-sm has-[:checked]:border-biru has-[:checked]:bg-biru/6',
-                    errors.jadwal_id && 'border-merah/50',
+                    errors.fk_jadwal_id && 'border-merah/50',
                     penuh && 'cursor-not-allowed opacity-60',
                     !penuh && 'cursor-pointer',
                   )}
                 >
-                  <input type="radio" name="jadwal_id" value={s.id} disabled={penuh} className="accent-biru" />
+                  <input type="radio" name="fk_jadwal_id" value={s.id} disabled={penuh} className="accent-biru" />
                   <span className="min-w-0 flex-1">
                     <b className="block truncate">{s.nama_dokter}</b>
                     <span className="text-xs text-teks-pudar">
-                      {s.spesialisasi}, {jam(s.jam_mulai)}–{jam(s.jam_selesai)}
+                      {s.spesialisasi}, {jam(s.jam_mulai)} - {jam(s.jam_selesai)}
                     </span>
                   </span>
-                  <KuotaText sisa={s.sisa_kuota} kuota={s.kuota_harian} />
+                  {s.sudah_lewat && <span className="text-xs font-semibold whitespace-nowrap text-teks-pudar">Sesi berakhir</span>}
+                  {!s.sudah_lewat && <KuotaText sisa={s.sisa_kuota} kuota={s.kuota_harian} />}
                 </label>
               );
             })}
-            {errors.jadwal_id && <small className="text-xs font-medium text-merah">Pilih salah satu sesi dokter.</small>}
+            {errors.fk_jadwal_id && <small className="text-xs font-medium text-merah">Pilih salah satu sesi dokter.</small>}
           </div>
           <Field label="Keluhan" error={errors.keluhan} className="mt-4">
             <textarea name="keluhan" className="input" />

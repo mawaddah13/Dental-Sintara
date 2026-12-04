@@ -35,39 +35,44 @@ const URUT_DOKTER = { kode: 'd.kode_dokter', nama: 'd.nama_dokter', spesialisasi
 export async function ambilDokterDenganJadwal({ spesialisasi = '', hari = '', q = '', urut = 'kode' } = {}) {
   const dokter = await banyak(
     `SELECT d.id, d.kode_dokter, d.nama_dokter, d.spesialisasi
-       FROM dokter d JOIN users u ON u.id = d.user_id AND u.status_akun = 'active'
+       FROM dokter d JOIN users u ON u.id = d.fk_user_id AND u.status_akun = 'active'
       WHERE d.status_aktif
         AND ($1::TEXT = '' OR d.spesialisasi = $1)
         AND ($2::TEXT = '' OR d.nama_dokter ILIKE '%' || $2 || '%')
         AND ($3::TEXT = '' OR EXISTS (SELECT 1 FROM jadwal_layanan jx
-                                       WHERE jx.dokter_id = d.id AND jx.status_jadwal = 'aktif' AND jx.hari_praktik = $3))
+                                       WHERE jx.fk_dokter_id = d.id AND jx.status_jadwal = 'aktif' AND jx.hari_praktik = $3))
       ORDER BY ${urutanSql(urut, URUT_DOKTER, 'kode')}`,
     [spesialisasi, q.trim(), hari],
   );
   if (dokter.length === 0) return [];
   const jadwal = await banyak(
-    `SELECT j.id, j.dokter_id, j.hari_praktik, j.jam_mulai, j.jam_selesai, j.kuota_harian, nd.tgl AS tanggal_terdekat,
-            j.kuota_harian - (SELECT COUNT(*) FROM kunjungan k WHERE k.jadwal_id = j.id AND k.tanggal_kunjungan = nd.tgl
+    `SELECT j.id, j.fk_dokter_id, j.hari_praktik, j.jam_mulai, j.jam_selesai, j.kuota_harian, nd.tgl AS tanggal_terdekat,
+            j.kuota_harian - (SELECT COUNT(*) FROM kunjungan k WHERE k.fk_jadwal_id = j.id AND k.tanggal_kunjungan = nd.tgl
                                 AND k.status_kunjungan <> 'batal')::INT AS sisa_kuota
        FROM jadwal_layanan j
        CROSS JOIN LATERAL (SELECT CURRENT_DATE + ((ARRAY_POSITION($1::TEXT[], j.hari_praktik)
                                   - EXTRACT(ISODOW FROM CURRENT_DATE)::INT + 7) % 7) AS tgl) nd
-      WHERE j.status_jadwal = 'aktif' AND j.dokter_id = ANY($2::BIGINT[])
+      WHERE j.status_jadwal = 'aktif' AND j.fk_dokter_id = ANY($2::INTEGER[])
       ORDER BY ARRAY_POSITION($1::TEXT[], j.hari_praktik), j.jam_mulai`,
     [HARI, dokter.map((d) => d.id)],
   );
-  return dokter.map((d) => ({ ...d, jadwal: jadwal.filter((j) => j.dokter_id === d.id) }));
+  return dokter.map((d) => ({ ...d, jadwal: jadwal.filter((j) => j.fk_dokter_id === d.id) }));
 }
 
-/** sesi jadwal seorang dokter pada tanggal tertentu + sisa kuota */
+/**
+ * sesi jadwal seorang dokter pada tanggal tertentu.
+ * sisa_kuota = 2 dikurangi pendaftar yang tidak batal.
+ * waktu_habis = booking hari ini ditutup 1 jam sebelum sesi berakhir (untuk tanggal berikutnya selalu false).
+ */
 export async function ambilSesiPadaTanggal(dokterId, tanggal) {
   return banyak(
     `SELECT j.id, j.hari_praktik, j.jam_mulai, j.jam_selesai, j.kuota_harian,
-            j.kuota_harian - (SELECT COUNT(*) FROM kunjungan k WHERE k.jadwal_id = j.id AND k.tanggal_kunjungan = $3::DATE
-                                AND k.status_kunjungan <> 'batal')::INT AS sisa_kuota
+            j.kuota_harian - (SELECT COUNT(*) FROM kunjungan k WHERE k.fk_jadwal_id = j.id AND k.tanggal_kunjungan = $3::DATE
+                                AND k.status_kunjungan <> 'batal')::INT AS sisa_kuota,
+            ($3::DATE + j.jam_selesai - INTERVAL '1 hour') <= LOCALTIMESTAMP AS waktu_habis
        FROM jadwal_layanan j
-      WHERE j.dokter_id = $2 AND j.status_jadwal = 'aktif'
-        AND j.hari_praktik = ($1::TEXT[])[EXTRACT(ISODOW FROM $3::DATE)::INT]
+      WHERE j.fk_dokter_id = $2 AND j.status_jadwal = 'aktif'
+        AND j.hari_praktik = ($1::TEXT[])[DATE_PART('isodow', $3::DATE)::INT]
       ORDER BY j.jam_mulai`,
     [HARI_DAN_MINGGU, dokterId, tanggal],
   );
@@ -76,13 +81,13 @@ export async function ambilSesiPadaTanggal(dokterId, tanggal) {
 /** semua sesi praktik aktif hari ini + sisa kuota */
 export async function ambilSesiHariIni({ dokterId = null } = {}) {
   return banyak(
-    `SELECT j.id, j.dokter_id, j.jam_mulai, j.jam_selesai, j.kuota_harian, d.nama_dokter, d.spesialisasi,
-            j.kuota_harian - (SELECT COUNT(*) FROM kunjungan k WHERE k.jadwal_id = j.id AND k.tanggal_kunjungan = CURRENT_DATE
+    `SELECT j.id, j.fk_dokter_id, j.jam_mulai, j.jam_selesai, j.kuota_harian, d.nama_dokter, d.spesialisasi,
+            j.kuota_harian - (SELECT COUNT(*) FROM kunjungan k WHERE k.fk_jadwal_id = j.id AND k.tanggal_kunjungan = CURRENT_DATE
                                 AND k.status_kunjungan <> 'batal')::INT AS sisa_kuota,
             (CURRENT_DATE + j.jam_selesai)::TIMESTAMPTZ <= NOW() AS sudah_lewat
-       FROM jadwal_layanan j JOIN dokter d ON d.id = j.dokter_id AND d.status_aktif
+       FROM jadwal_layanan j JOIN dokter d ON d.id = j.fk_dokter_id AND d.status_aktif
       WHERE j.status_jadwal = 'aktif' AND j.hari_praktik = ($1::TEXT[])[EXTRACT(ISODOW FROM CURRENT_DATE)::INT]
-        AND ($2::BIGINT IS NULL OR j.dokter_id = $2)
+        AND ($2::INTEGER IS NULL OR j.fk_dokter_id = $2)
       ORDER BY j.jam_mulai, d.nama_dokter`,
     [HARI_DAN_MINGGU, dokterId],
   );
@@ -100,9 +105,9 @@ const URUT_OBAT = {
 export async function ambilObat({ hanyaAktif = true, kategori = '', q = '', stok = '', urut = 'nama' } = {}) {
   return banyak(
     `SELECT o.id, o.kode_obat, o.nama_obat, o.kategori_obat, o.satuan, o.harga, o.stok, o.butuh_resep, o.is_active,
-            (SELECT COUNT(*) FROM detail_transaksi_obat dt WHERE dt.obat_id = o.id)::INT AS dipakai,
-            (SELECT COUNT(*) FROM detail_transaksi_obat dt JOIN transaksi_obat t ON t.id = dt.transaksi_id
-              WHERE dt.obat_id = o.id AND t.status_transaksi = ANY($6::TEXT[]))::INT AS aktif
+            (SELECT COUNT(*) FROM detail_transaksi_obat dt WHERE dt.fk_obat_id = o.id)::INT AS dipakai,
+            (SELECT COUNT(*) FROM detail_transaksi_obat dt JOIN transaksi_obat t ON t.id = dt.fk_transaksi_id
+              WHERE dt.fk_obat_id = o.id AND t.status_transaksi = ANY($6::TEXT[]))::INT AS aktif
        FROM obat o
       WHERE ($1::BOOLEAN = FALSE OR o.is_active)
         AND ($2::TEXT = '' OR o.kategori_obat = $2)
@@ -129,17 +134,17 @@ export async function daftarKunjungan({ pasienId = null, dokterId = null, dari =
             k.status_kunjungan, k.jenis_kunjungan,
             COALESCE(j.hari_praktik, k.hari_praktik) AS hari_praktik, COALESCE(j.jam_mulai, k.jam_mulai) AS jam_mulai,
             COALESCE(j.jam_selesai, k.jam_selesai) AS jam_selesai,
-            d.id AS dokter_id, d.nama_dokter, d.spesialisasi,
-            ps.id AS pasien_id, ps.nama_pasien, ps.no_rekam_medis, ps.no_telepon, ps.riwayat_alergi,
+            d.id AS fk_dokter_id, d.nama_dokter, d.spesialisasi,
+            ps.id AS fk_pasien_id, ps.nama_pasien, ps.no_rekam_medis, ps.no_telepon, ps.riwayat_alergi,
             (k.status_kunjungan = 'pending'
               OR (k.status_kunjungan = 'terjadwal'
                   AND (k.tanggal_kunjungan + COALESCE(j.jam_mulai, k.jam_mulai))::TIMESTAMPTZ - NOW() >= INTERVAL '24 hours')) AS bisa_batal_mandiri
        FROM kunjungan k
-       LEFT JOIN jadwal_layanan j ON j.id = k.jadwal_id
-       JOIN dokter d ON d.id = k.dokter_id
-       JOIN pasien ps ON ps.id = k.pasien_id
-      WHERE ($1::BIGINT IS NULL OR k.pasien_id = $1)
-        AND ($2::BIGINT IS NULL OR k.dokter_id = $2)
+       LEFT JOIN jadwal_layanan j ON j.id = k.fk_jadwal_id
+       JOIN dokter d ON d.id = k.fk_dokter_id
+       JOIN pasien ps ON ps.id = k.fk_pasien_id
+      WHERE ($1::INTEGER IS NULL OR k.fk_pasien_id = $1)
+        AND ($2::INTEGER IS NULL OR k.fk_dokter_id = $2)
         AND ($3::DATE IS NULL OR k.tanggal_kunjungan >= $3)
         AND ($4::DATE IS NULL OR k.tanggal_kunjungan <= $4)
         AND ($5::TEXT IS NULL OR k.status_kunjungan = $5)
@@ -164,9 +169,9 @@ export async function ambilStatAntrean() {
 const URUT_RIWAYAT = { terbaru: 'k.tanggal_kunjungan DESC, k.id DESC', terlama: 'k.tanggal_kunjungan, k.id' };
 
 function lengkapiResep(item, daftarObat) {
-  const o = daftarObat.find((x) => x.id === Number(item.obat_id));
+  const o = daftarObat.find((x) => x.id === Number(item.fk_obat_id));
   const hasil = {
-    obat_id: Number(item.obat_id),
+    fk_obat_id: Number(item.fk_obat_id),
     nama_obat: item.nama_obat,
     satuan: item.satuan || '',
     harga: 0,
@@ -194,12 +199,12 @@ export async function ambilRiwayatKonsul({ pasienId, dari = null, sampai = null,
             COALESCE(l.nama_layanan, pm.nama_layanan) AS nama_layanan, pm.diagnosa, pm.tindakan_detail, pm.catatan_dokter, pm.resep_json,
             t.kode_transaksi AS tebus_kode, t.status_transaksi AS tebus_status
        FROM kunjungan k
-       JOIN pemeriksaan pm ON pm.kunjungan_id = k.id
-       JOIN dokter d ON d.id = k.dokter_id
-       LEFT JOIN layanan_gigi l ON l.id = pm.layanan_id
+       JOIN pemeriksaan pm ON pm.fk_kunjungan_id = k.id
+       JOIN dokter d ON d.id = k.fk_dokter_id
+       LEFT JOIN layanan_gigi l ON l.id = pm.fk_layanan_id
        LEFT JOIN LATERAL (SELECT kode_transaksi, status_transaksi FROM transaksi_obat
-                           WHERE kunjungan_id = k.id AND status_transaksi <> 'batal' ORDER BY id DESC LIMIT 1) t ON TRUE
-      WHERE k.pasien_id = $1 AND k.status_kunjungan = 'selesai'
+                           WHERE fk_kunjungan_id = k.id AND status_transaksi <> 'batal' ORDER BY id DESC LIMIT 1) t ON TRUE
+      WHERE k.fk_pasien_id = $1 AND k.status_kunjungan = 'selesai'
         AND ($2::DATE IS NULL OR k.tanggal_kunjungan >= $2)
         AND ($3::DATE IS NULL OR k.tanggal_kunjungan <= $3)
       ORDER BY ${urutanSql(urut, URUT_RIWAYAT, 'terbaru')}`,
@@ -212,11 +217,11 @@ export async function ambilRiwayatKonsul({ pasienId, dari = null, sampai = null,
 /** detail satu kunjungan untuk halaman pemeriksaan dokter */
 export async function ambilDetailPemeriksaan(kunjunganId) {
   const kunjungan = await satu(
-    `SELECT k.id, k.kode_kunjungan, k.tanggal_kunjungan, k.nomor_antrean, k.keluhan, k.status_kunjungan, k.dokter_id,
+    `SELECT k.id, k.kode_kunjungan, k.tanggal_kunjungan, k.nomor_antrean, k.keluhan, k.status_kunjungan, k.fk_dokter_id,
             COALESCE(j.jam_mulai, k.jam_mulai) AS jam_mulai, COALESCE(j.jam_selesai, k.jam_selesai) AS jam_selesai, d.spesialisasi,
-            ps.id AS pasien_id, ps.nama_pasien, ps.no_rekam_medis, ps.tgl_lahir, ps.jenis_kelamin, ps.no_telepon, ps.riwayat_alergi
-       FROM kunjungan k LEFT JOIN jadwal_layanan j ON j.id = k.jadwal_id JOIN dokter d ON d.id = k.dokter_id
-       JOIN pasien ps ON ps.id = k.pasien_id
+            ps.id AS fk_pasien_id, ps.nama_pasien, ps.no_rekam_medis, ps.tgl_lahir, ps.jenis_kelamin, ps.no_telepon, ps.riwayat_alergi
+       FROM kunjungan k LEFT JOIN jadwal_layanan j ON j.id = k.fk_jadwal_id JOIN dokter d ON d.id = k.fk_dokter_id
+       JOIN pasien ps ON ps.id = k.fk_pasien_id
       WHERE k.id = $1`,
     [kunjunganId],
   );
@@ -224,14 +229,14 @@ export async function ambilDetailPemeriksaan(kunjunganId) {
   const [riwayat, hasil] = await Promise.all([
     banyak(
       `SELECT k.kode_kunjungan, k.tanggal_kunjungan, d.nama_dokter, COALESCE(l.nama_layanan, pm.nama_layanan) AS nama_layanan, pm.diagnosa, pm.resep_json
-         FROM pemeriksaan pm JOIN kunjungan k ON k.id = pm.kunjungan_id JOIN dokter d ON d.id = k.dokter_id
-         LEFT JOIN layanan_gigi l ON l.id = pm.layanan_id
-        WHERE k.pasien_id = $1 AND k.id <> $2 ORDER BY k.tanggal_kunjungan DESC LIMIT 10`,
-      [kunjungan.pasien_id, kunjungan.id],
+         FROM pemeriksaan pm JOIN kunjungan k ON k.id = pm.fk_kunjungan_id JOIN dokter d ON d.id = k.fk_dokter_id
+         LEFT JOIN layanan_gigi l ON l.id = pm.fk_layanan_id
+        WHERE k.fk_pasien_id = $1 AND k.id <> $2 ORDER BY k.tanggal_kunjungan DESC LIMIT 10`,
+      [kunjungan.fk_pasien_id, kunjungan.id],
     ),
     satu(
       `SELECT pm.diagnosa, pm.tindakan_detail, pm.catatan_dokter, pm.resep_json, COALESCE(l.nama_layanan, pm.nama_layanan) AS nama_layanan
-         FROM pemeriksaan pm LEFT JOIN layanan_gigi l ON l.id = pm.layanan_id WHERE pm.kunjungan_id = $1`,
+         FROM pemeriksaan pm LEFT JOIN layanan_gigi l ON l.id = pm.fk_layanan_id WHERE pm.fk_kunjungan_id = $1`,
       [kunjungan.id],
     ),
   ]);
@@ -242,9 +247,9 @@ export async function ambilRiwayatPemeriksaanDokter({ dokterId, dari = null, sam
   return banyak(
     `SELECT k.id, k.kode_kunjungan, k.tanggal_kunjungan, ps.nama_pasien, ps.no_rekam_medis,
             COALESCE(l.nama_layanan, pm.nama_layanan) AS nama_layanan, pm.diagnosa, JSONB_ARRAY_LENGTH(pm.resep_json)::INT AS jumlah_resep
-       FROM pemeriksaan pm JOIN kunjungan k ON k.id = pm.kunjungan_id JOIN pasien ps ON ps.id = k.pasien_id
-       LEFT JOIN layanan_gigi l ON l.id = pm.layanan_id
-      WHERE k.dokter_id = $1
+       FROM pemeriksaan pm JOIN kunjungan k ON k.id = pm.fk_kunjungan_id JOIN pasien ps ON ps.id = k.fk_pasien_id
+       LEFT JOIN layanan_gigi l ON l.id = pm.fk_layanan_id
+      WHERE k.fk_dokter_id = $1
         AND ($2::DATE IS NULL OR k.tanggal_kunjungan >= $2)
         AND ($3::DATE IS NULL OR k.tanggal_kunjungan <= $3)
         AND ($4::TEXT = '' OR ps.nama_pasien ILIKE '%' || $4 || '%' OR ps.no_rekam_medis = UPPER($4))
@@ -258,12 +263,12 @@ export async function ambilRiwayatPemeriksaanDokter({ dokterId, dari = null, sam
 export async function ambilJadwalDokter(dokterId) {
   return banyak(
     `SELECT j.id, j.hari_praktik, j.jam_mulai, j.jam_selesai, j.kuota_harian, j.status_jadwal, nd.tgl AS tanggal_terdekat,
-            j.kuota_harian - (SELECT COUNT(*) FROM kunjungan k WHERE k.jadwal_id = j.id AND k.tanggal_kunjungan = nd.tgl
+            j.kuota_harian - (SELECT COUNT(*) FROM kunjungan k WHERE k.fk_jadwal_id = j.id AND k.tanggal_kunjungan = nd.tgl
                                 AND k.status_kunjungan <> 'batal')::INT AS sisa_kuota
        FROM jadwal_layanan j
        CROSS JOIN LATERAL (SELECT CURRENT_DATE + ((ARRAY_POSITION($2::TEXT[], j.hari_praktik)
                                   - EXTRACT(ISODOW FROM CURRENT_DATE)::INT + 7) % 7) AS tgl) nd
-      WHERE j.dokter_id = $1
+      WHERE j.fk_dokter_id = $1
       ORDER BY ARRAY_POSITION($2::TEXT[], j.hari_praktik), j.jam_mulai`,
     [dokterId, HARI],
   );
@@ -275,9 +280,9 @@ export async function ambilProfilPasien(userId) {
   return satu(
     `SELECT p.id, p.no_rekam_medis, TRIM(p.nik) AS nik, p.nama_pasien, p.tgl_lahir, p.jenis_kelamin, p.no_telepon,
             p.alamat, COALESCE(p.riwayat_alergi, 'Tidak ada') AS riwayat_alergi, p.created_at, u.email,
-            (SELECT COUNT(*) FROM kunjungan k WHERE k.pasien_id = p.id AND k.status_kunjungan = 'selesai')::INT AS total_selesai,
-            (SELECT COUNT(*) FROM kunjungan k WHERE k.pasien_id = p.id AND k.status_kunjungan = ANY($2::TEXT[]))::INT AS total_aktif
-       FROM pasien p JOIN users u ON u.id = p.user_id WHERE p.user_id = $1`,
+            (SELECT COUNT(*) FROM kunjungan k WHERE k.fk_pasien_id = p.id AND k.status_kunjungan = 'selesai')::INT AS total_selesai,
+            (SELECT COUNT(*) FROM kunjungan k WHERE k.fk_pasien_id = p.id AND k.status_kunjungan = ANY($2::TEXT[]))::INT AS total_aktif
+       FROM pasien p JOIN users u ON u.id = p.fk_user_id WHERE p.fk_user_id = $1`,
     [userId, KUNJUNGAN_AKTIF],
   );
 }
@@ -304,20 +309,20 @@ const URUT_TRANSAKSI = {
 
 export async function daftarTransaksi({ pasienId = null, status = null, q = '', urut = 'terbaru', limit = 200 } = {}) {
   return banyak(
-    `SELECT t.id, t.kode_transaksi, t.total_harga, t.status_transaksi, t.tanggal_transaksi, t.kunjungan_id,
+    `SELECT t.id, t.kode_transaksi, t.total_harga, t.status_transaksi, t.tanggal_transaksi, t.fk_kunjungan_id,
             ps.nama_pasien, ps.no_rekam_medis, k.kode_kunjungan, u.nama_lengkap AS diproses_oleh_nama,
             COALESCE(JSON_AGG(JSON_BUILD_OBJECT(
-              'obat_id', o.id, 'nama_obat', COALESCE(o.nama_obat, dt.nama_obat), 'satuan', COALESCE(o.satuan, dt.satuan),
+              'fk_obat_id', o.id, 'nama_obat', COALESCE(o.nama_obat, dt.nama_obat), 'satuan', COALESCE(o.satuan, dt.satuan),
               'stok', COALESCE(o.stok, 0), 'butuh_resep', COALESCE(o.butuh_resep, dt.butuh_resep, FALSE),
               'jumlah', dt.jumlah, 'harga_satuan', dt.harga_satuan, 'subtotal', dt.subtotal
             ) ORDER BY COALESCE(o.nama_obat, dt.nama_obat)) FILTER (WHERE dt.id IS NOT NULL), '[]') AS items
        FROM transaksi_obat t
-       JOIN pasien ps ON ps.id = t.pasien_id
-       LEFT JOIN kunjungan k ON k.id = t.kunjungan_id
-       LEFT JOIN users u ON u.id = t.diproses_oleh
-       LEFT JOIN detail_transaksi_obat dt ON dt.transaksi_id = t.id
-       LEFT JOIN obat o ON o.id = dt.obat_id
-      WHERE ($1::BIGINT IS NULL OR t.pasien_id = $1)
+       JOIN pasien ps ON ps.id = t.fk_pasien_id
+       LEFT JOIN kunjungan k ON k.id = t.fk_kunjungan_id
+       LEFT JOIN users u ON u.id = t.fk_diproses_oleh
+       LEFT JOIN detail_transaksi_obat dt ON dt.fk_transaksi_id = t.id
+       LEFT JOIN obat o ON o.id = dt.fk_obat_id
+      WHERE ($1::INTEGER IS NULL OR t.fk_pasien_id = $1)
         AND ($2::TEXT IS NULL OR t.status_transaksi = $2)
         AND ($3::TEXT = '' OR ps.nama_pasien ILIKE '%' || $3 || '%' OR t.kode_transaksi = UPPER($3) OR ps.no_rekam_medis = UPPER($3))
       GROUP BY t.id, ps.id, k.id, u.id
@@ -342,13 +347,13 @@ const URUT_PENGGUNA = {
 export async function daftarPengguna({ role = '', status = '', q = '', urut = 'role' } = {}) {
   return banyak(
     `SELECT u.id, u.nama_lengkap, u.email, u.role, u.status_akun, u.created_at,
-            d.id AS dokter_id, d.kode_dokter, d.spesialisasi, d.no_telepon AS telp_dokter, d.status_aktif,
+            d.id AS fk_dokter_id, d.kode_dokter, d.spesialisasi, d.no_telepon AS telp_dokter, d.status_aktif,
             p.no_rekam_medis,
-            (COALESCE((SELECT COUNT(*) FROM kunjungan k WHERE k.pasien_id = p.id AND k.status_kunjungan = ANY($4::TEXT[])), 0)
-             + COALESCE((SELECT COUNT(*) FROM transaksi_obat t WHERE t.pasien_id = p.id AND t.status_transaksi = ANY($5::TEXT[])), 0)
-             + COALESCE((SELECT COUNT(*) FROM kunjungan k WHERE k.dokter_id = d.id AND k.status_kunjungan = ANY($4::TEXT[])), 0)
+            (COALESCE((SELECT COUNT(*) FROM kunjungan k WHERE k.fk_pasien_id = p.id AND k.status_kunjungan = ANY($4::TEXT[])), 0)
+             + COALESCE((SELECT COUNT(*) FROM transaksi_obat t WHERE t.fk_pasien_id = p.id AND t.status_transaksi = ANY($5::TEXT[])), 0)
+             + COALESCE((SELECT COUNT(*) FROM kunjungan k WHERE k.fk_dokter_id = d.id AND k.status_kunjungan = ANY($4::TEXT[])), 0)
             )::INT AS proses_aktif
-       FROM users u LEFT JOIN dokter d ON d.user_id = u.id LEFT JOIN pasien p ON p.user_id = u.id
+       FROM users u LEFT JOIN dokter d ON d.fk_user_id = u.id LEFT JOIN pasien p ON p.fk_user_id = u.id
       WHERE ($1::TEXT = '' OR u.role = $1)
         AND ($2::TEXT = '' OR u.status_akun = $2)
         AND ($3::TEXT = '' OR u.nama_lengkap ILIKE '%' || $3 || '%' OR u.email ILIKE '%' || $3 || '%')
@@ -366,7 +371,7 @@ export async function ambilKodeDokterBerikut() {
 
 export async function daftarPasienWalkIn() {
   return banyak(
-    `SELECT id, no_rekam_medis, nama_pasien, no_telepon, created_at FROM pasien WHERE user_id IS NULL ORDER BY created_at DESC LIMIT 100`,
+    `SELECT id, no_rekam_medis, nama_pasien, no_telepon, created_at FROM pasien WHERE fk_user_id IS NULL ORDER BY created_at DESC LIMIT 100`,
   );
 }
 
@@ -379,12 +384,12 @@ const URUT_JADWAL = {
 /** dipakai = semua kunjungan pada jadwal ini, aktif = kunjungan yang belum selesai/batal (menghalangi hapus) */
 export async function daftarJadwalAdmin({ dokterId = null, hari = '', urut = 'dokter' } = {}) {
   return banyak(
-    `SELECT j.id, j.dokter_id, j.hari_praktik, TO_CHAR(j.jam_mulai, 'HH24:MI') AS jam_mulai,
+    `SELECT j.id, j.fk_dokter_id, j.hari_praktik, TO_CHAR(j.jam_mulai, 'HH24:MI') AS jam_mulai,
             TO_CHAR(j.jam_selesai, 'HH24:MI') AS jam_selesai, j.kuota_harian, j.status_jadwal,
-            d.nama_dokter, d.spesialisasi, (SELECT COUNT(*) FROM kunjungan k WHERE k.jadwal_id = j.id)::INT AS dipakai,
-            (SELECT COUNT(*) FROM kunjungan k WHERE k.jadwal_id = j.id AND k.status_kunjungan = ANY($4::TEXT[]))::INT AS aktif
-       FROM jadwal_layanan j JOIN dokter d ON d.id = j.dokter_id
-      WHERE ($1::BIGINT IS NULL OR j.dokter_id = $1) AND ($2::TEXT = '' OR j.hari_praktik = $2)
+            d.nama_dokter, d.spesialisasi, (SELECT COUNT(*) FROM kunjungan k WHERE k.fk_jadwal_id = j.id)::INT AS dipakai,
+            (SELECT COUNT(*) FROM kunjungan k WHERE k.fk_jadwal_id = j.id AND k.status_kunjungan = ANY($4::TEXT[]))::INT AS aktif
+       FROM jadwal_layanan j JOIN dokter d ON d.id = j.fk_dokter_id
+      WHERE ($1::INTEGER IS NULL OR j.fk_dokter_id = $1) AND ($2::TEXT = '' OR j.hari_praktik = $2)
         AND CARDINALITY($3::TEXT[]) > 0
       ORDER BY ${urutanSql(urut, URUT_JADWAL, 'dokter')}`,
     [dokterId, hari, HARI, KUNJUNGAN_AKTIF],
@@ -405,7 +410,7 @@ const URUT_LAYANAN = {
 export async function daftarLayananAdmin({ poli = '', q = '', urut = 'kode' } = {}) {
   return banyak(
     `SELECT l.id, l.kode_layanan, l.nama_layanan, l.kategori_poli, l.deskripsi, l.estimasi_biaya, l.is_active,
-            (SELECT COUNT(*) FROM pemeriksaan pm WHERE pm.layanan_id = l.id)::INT AS dipakai
+            (SELECT COUNT(*) FROM pemeriksaan pm WHERE pm.fk_layanan_id = l.id)::INT AS dipakai
        FROM layanan_gigi l
       WHERE ($1::TEXT = '' OR l.kategori_poli = $1)
         AND ($2::TEXT = '' OR l.nama_layanan ILIKE '%' || $2 || '%' OR l.kode_layanan ILIKE '%' || $2 || '%')
@@ -446,20 +451,20 @@ export async function ambilLaporan({ dari, sampai }) {
     ),
     banyak(
       `SELECT d.nama_dokter, COUNT(k.id) FILTER (WHERE k.status_kunjungan <> 'batal')::INT AS total
-         FROM dokter d LEFT JOIN kunjungan k ON k.dokter_id = d.id AND k.tanggal_kunjungan BETWEEN $1 AND $2
+         FROM dokter d LEFT JOIN kunjungan k ON k.fk_dokter_id = d.id AND k.tanggal_kunjungan BETWEEN $1 AND $2
         GROUP BY d.id ORDER BY total DESC, d.nama_dokter`,
       p,
     ),
     banyak(
       `SELECT COALESCE(l.nama_layanan, pm.nama_layanan, 'Layanan dihapus') AS nama_layanan, COUNT(pm.id)::INT AS total
-         FROM pemeriksaan pm JOIN kunjungan k ON k.id = pm.kunjungan_id AND k.tanggal_kunjungan BETWEEN $1 AND $2
-         LEFT JOIN layanan_gigi l ON l.id = pm.layanan_id
+         FROM pemeriksaan pm JOIN kunjungan k ON k.id = pm.fk_kunjungan_id AND k.tanggal_kunjungan BETWEEN $1 AND $2
+         LEFT JOIN layanan_gigi l ON l.id = pm.fk_layanan_id
         GROUP BY COALESCE(l.nama_layanan, pm.nama_layanan, 'Layanan dihapus') ORDER BY total DESC, nama_layanan`,
       p,
     ),
     banyak(
       `SELECT COALESCE(o.nama_obat, dt.nama_obat, 'Obat dihapus') AS nama_obat, SUM(dt.jumlah)::INT AS qty, SUM(dt.subtotal) AS omzet
-         FROM detail_transaksi_obat dt JOIN transaksi_obat t ON t.id = dt.transaksi_id LEFT JOIN obat o ON o.id = dt.obat_id
+         FROM detail_transaksi_obat dt JOIN transaksi_obat t ON t.id = dt.fk_transaksi_id LEFT JOIN obat o ON o.id = dt.fk_obat_id
         WHERE t.status_transaksi = 'selesai' AND t.tanggal_transaksi::DATE BETWEEN $1 AND $2
         GROUP BY COALESCE(o.nama_obat, dt.nama_obat, 'Obat dihapus') ORDER BY omzet DESC`,
       p,

@@ -11,22 +11,22 @@ import { ATURAN } from '@/lib/validasi';
 import { cocokAlergi, jam, strip, tanggal, tanggalHari, umur } from '@/lib/format';
 
 function barisBaru() {
-  return { kunci: Math.random().toString(36).slice(2), obat_id: '', jumlah: '1', dosis: '' };
+  return { kunci: Math.random().toString(36).slice(2), fk_obat_id: '', jumlah: '1', dosis: '' };
 }
 
 /** mengembalikan daftar kunci baris resep yang belum lengkap */
 function cekResep(resep) {
   return resep
-    .filter((r) => !r.obat_id || !(Number(r.jumlah) >= 1 && Number(r.jumlah) <= 100) || r.dosis.trim().length < 2)
+    .filter((r) => !r.fk_obat_id || !(Number(r.jumlah) >= 1 && Number(r.jumlah) <= 100) || r.dosis.trim().length < 2)
     .map((r) => r.kunci);
 }
 
 function BarisResep({ baris, obat, alergi, salah, onUbah, onHapus }) {
-  const dipilih = obat.find((o) => String(o.id) === String(baris.obat_id));
+  const dipilih = obat.find((o) => String(o.id) === String(baris.fk_obat_id));
   return (
     <div className={cn('animate-dropdown grid gap-1.5 rounded-2xl border bg-white/60 p-3', salah && 'border-merah/50', !salah && 'border-transparent')}>
       <div className="grid grid-cols-[1fr_76px] gap-2 sm:grid-cols-[1.6fr_76px_1.4fr_auto]">
-        <select className="input" value={baris.obat_id} onChange={(e) => onUbah('obat_id', e.target.value)} aria-label="Obat" aria-invalid={salah && !baris.obat_id}>
+        <select className="input" value={baris.fk_obat_id} onChange={(e) => onUbah('fk_obat_id', e.target.value)} aria-label="Obat" aria-invalid={salah && !baris.fk_obat_id}>
           <option value="">Pilih obat</option>
           {obat.map((o) => (
             <option key={o.id} value={o.id}>
@@ -70,15 +70,15 @@ function FormPemeriksaan({ kunjungan, layanan, obat }) {
       const salah = cekResep(resep);
       setBarisSalah(salah);
       if (salah.length > 0) return { ok: false, message: 'Ada baris resep yang belum lengkap.' };
-      const berbahaya = resep.map((r) => obat.find((o) => String(o.id) === String(r.obat_id))).filter((o) => o && cocokAlergi(o.nama_obat, alergi));
+      const berbahaya = resep.map((r) => obat.find((o) => String(o.id) === String(r.fk_obat_id))).filter((o) => o && cocokAlergi(o.nama_obat, alergi));
       if (berbahaya.length > 0) {
         const lanjut = window.confirm(`Pasien tercatat alergi: ${alergi}.\nTetap simpan resep berisi ${berbahaya.map((o) => o.nama_obat).join(', ')}?`);
         if (!lanjut) return { ok: false, message: 'Penyimpanan dibatalkan.' };
       }
       return simpanPemeriksaanAction({
         ...data,
-        kunjungan_id: kunjungan.id,
-        resep: resep.map((r) => ({ obat_id: Number(r.obat_id), jumlah: Number(r.jumlah), dosis: r.dosis })),
+        fk_kunjungan_id: kunjungan.id,
+        resep: resep.map((r) => ({ fk_obat_id: Number(r.fk_obat_id), jumlah: Number(r.jumlah), dosis: r.dosis })),
       });
     },
   });
@@ -97,8 +97,8 @@ function FormPemeriksaan({ kunjungan, layanan, obat }) {
     <Card as="form" onSubmit={kirimForm} onChange={saatDiubah} noValidate>
       <CardHead title="Hasil pemeriksaan" subtitle="Menyimpan form ini menyelesaikan kunjungan pasien." />
       <div className="grid gap-4">
-        <Field label="Layanan / tindakan" error={errors.layanan_id}>
-          <select name="layanan_id" className="input" defaultValue="">
+        <Field label="Layanan / tindakan" error={errors.fk_layanan_id}>
+          <select name="fk_layanan_id" className="input" defaultValue="">
             <option value="" disabled>
               Pilih layanan yang dikerjakan
             </option>

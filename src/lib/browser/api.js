@@ -37,10 +37,10 @@ export const apiKunjungan = {
 export const apiTransaksi = {
   checkout: (keranjang) => {
     let kunjunganId = null;
-    if (keranjang.items.some((i) => i.dari_resep)) kunjunganId = keranjang.kunjungan_id;
+    if (keranjang.items.some((i) => i.dari_resep)) kunjunganId = keranjang.fk_kunjungan_id;
     return panggil('/api/transaksi-obat', 'POST', {
-      kunjungan_id: kunjunganId,
-      items: keranjang.items.map((i) => ({ obat_id: i.obat_id, jumlah: i.jumlah })),
+      fk_kunjungan_id: kunjunganId,
+      items: keranjang.items.map((i) => ({ fk_obat_id: i.fk_obat_id, jumlah: i.jumlah })),
     });
   },
   ubahStatus: (id, status) => panggil(`/api/transaksi-obat/${id}`, 'PATCH', { status }),
@@ -55,7 +55,7 @@ export function useSesiJadwal(dokterId, tanggal) {
     if (!dokterId || !tanggal) return;
     let dibatalkan = false;
     setMemuat(true);
-    panggil(`/api/jadwal?dokter_id=${dokterId}&tanggal=${tanggal}`).then((hasil) => {
+    panggil(`/api/jadwal?fk_dokter_id=${dokterId}&tanggal=${tanggal}`).then((hasil) => {
       if (dibatalkan) return;
       if (hasil.jadwal) setSesi(hasil.jadwal);
       setMemuat(false);

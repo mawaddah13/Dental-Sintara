@@ -27,9 +27,9 @@ export default function ProfilView({ pasien: p }) {
     <>
       <PageHeader title="Data pribadi" subtitle="Biodata ini dipakai resepsionis dan dokter saat Anda berkunjung." />
       <div className="mb-5 grid gap-3 sm:grid-cols-3 md:gap-4">
-        <Kpi gelap href="/portal/riwayat" icon={<FiHash size={20} />} value={p.no_rekam_medis} label="No. rekam medis" />
-        <Kpi href="/portal/riwayat" icon={<FiFileText size={20} />} value={p.total_selesai} label="Kunjungan selesai" />
-        <Kpi href="/portal/jadwal" icon={<FiCalendar size={20} />} value={p.total_aktif} label="Kunjungan berjalan" />
+        <Kpi gelap href="/akun/riwayat" icon={<FiHash size={20} />} value={p.no_rekam_medis} label="No. rekam medis" />
+        <Kpi href="/akun/riwayat" icon={<FiFileText size={20} />} value={p.total_selesai} label="Kunjungan selesai" />
+        <Kpi href="/akun/jadwal" icon={<FiCalendar size={20} />} value={p.total_aktif} label="Kunjungan berjalan" />
       </div>
 
       <AlergiAlert

@@ -1,5 +1,5 @@
 // get /api/jadwal (publik) & post /api/jadwal (admin)
-//   ?dokter_id=1&tanggal=2026-12-07 -> sesi jadwal pada tanggal tsb + sisa kuota
+//   ?fk_dokter_id=1&tanggal=2026-12-07 -> sesi jadwal pada tanggal tsb + sisa kuota
 //   ?spesialisasi=&hari=&q=&urut=   -> direktori dokter + jadwal
 import { apiRoute, bacaBody, jsonOk } from '@/lib/respon';
 import { wajibRole } from '@/lib/sesi';
@@ -9,8 +9,8 @@ import { ambilDokterDenganJadwal, ambilSesiPadaTanggal } from '@/lib/query';
 
 export const GET = apiRoute(async (req) => {
   const sp = req.nextUrl.searchParams;
-  if (sp.get('dokter_id') && sp.get('tanggal')) {
-    const dokterId = wajibBulat(sp.get('dokter_id'), 'Dokter', { min: 1 });
+  if (sp.get('fk_dokter_id') && sp.get('tanggal')) {
+    const dokterId = wajibBulat(sp.get('fk_dokter_id'), 'Dokter', { min: 1 });
     const tanggal = wajibTanggal(sp.get('tanggal'), 'Tanggal');
     return jsonOk({ jadwal: await ambilSesiPadaTanggal(dokterId, tanggal) });
   }

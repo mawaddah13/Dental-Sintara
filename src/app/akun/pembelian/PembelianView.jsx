@@ -29,7 +29,7 @@ export default function PembelianView({ filter, transaksi }) {
       </PageHeader>
       <Card>
         <FilterBar
-          action="/portal/pembelian"
+          action="/akun/pembelian"
           values={filter}
           className="mb-5"
           fields={[

@@ -12,7 +12,7 @@ export default async function PeriksaPage({ params }) {
   const sesi = await ambilSesi();
   const dokterId = await idDokter(sesi.uid);
   const detail = await ambilDetailPemeriksaan(id);
-  if (!detail || detail.kunjungan.dokter_id !== dokterId) notFound();
+  if (!detail || detail.kunjungan.fk_dokter_id !== dokterId) notFound();
   const [layanan, obat] = await Promise.all([ambilLayanan(), ambilObat()]);
   return (
     <PeriksaView

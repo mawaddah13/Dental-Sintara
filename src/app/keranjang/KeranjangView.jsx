@@ -17,7 +17,7 @@ function KeranjangKosong() {
           <Button href="/obat" size="sm">
             Buka apotek
           </Button>
-          <Button href="/portal/riwayat" size="sm" variant="kaca">
+          <Button href="/akun/riwayat" size="sm" variant="kaca">
             Riwayat konsul
           </Button>
         </div>
@@ -43,16 +43,16 @@ function BarisItem({ item }) {
         </div>
       </div>
       <div className="inline-flex items-center rounded-full border border-navy/10 bg-white/85">
-        <button onClick={() => ubahJumlah(item.obat_id, -1)} aria-label="Kurangi" className="grid size-8 place-items-center text-teks-sedang">
+        <button onClick={() => ubahJumlah(item.fk_obat_id, -1)} aria-label="Kurangi" className="grid size-8 place-items-center text-teks-sedang">
           <FiMinus />
         </button>
         <span className="min-w-7 text-center text-sm font-bold">{item.jumlah}</span>
-        <button onClick={() => ubahJumlah(item.obat_id, 1)} aria-label="Tambah" className="grid size-8 place-items-center text-teks-sedang">
+        <button onClick={() => ubahJumlah(item.fk_obat_id, 1)} aria-label="Tambah" className="grid size-8 place-items-center text-teks-sedang">
           <FiPlus />
         </button>
       </div>
       <b className="text-right whitespace-nowrap">{rupiah(item.harga * item.jumlah)}</b>
-      <Button variant="bahaya" size="ikonKecil" onClick={() => hapusItem(item.obat_id)} aria-label={`Hapus ${item.nama_obat}`}>
+      <Button variant="bahaya" size="ikonKecil" onClick={() => hapusItem(item.fk_obat_id)} aria-label={`Hapus ${item.nama_obat}`}>
         <FiTrash2 />
       </Button>
     </div>
@@ -65,7 +65,7 @@ export default function KeranjangView() {
   const buatPesanan = () =>
     jalankan(async () => {
       const hasil = await apiTransaksi.checkout(keranjang);
-      return { ...hasil, redirect: '/portal/pembelian' };
+      return { ...hasil, redirect: '/akun/pembelian' };
     });
   let teksTombol = 'Buat pesanan';
   if (sedangProses) teksTombol = 'Memproses…';
@@ -90,7 +90,7 @@ export default function KeranjangView() {
               </div>
             )}
             {keranjang.items.map((item) => (
-              <BarisItem key={item.obat_id} item={item} />
+              <BarisItem key={item.fk_obat_id} item={item} />
             ))}
           </Card>
 

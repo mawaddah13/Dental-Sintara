@@ -25,8 +25,8 @@ function TombolPasien({ jumlah }) {
           <b className="animate-pop-in absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-biru px-1 text-[11px] text-white">{jumlah}</b>
         )}
       </Link>
-      <Button href="/portal" className="max-sm:h-10 max-sm:px-4">
-        Portal Saya
+      <Button href="/akun" className="max-sm:h-10 max-sm:px-4">
+        Akun Saya
       </Button>
     </>
   );
@@ -38,7 +38,7 @@ function TombolTamu() {
       <Button href="/login" variant="hantu" className="hidden sm:inline-flex">
         Masuk
       </Button>
-      <Button href="/login?next=/portal/jadwal" className="max-sm:h-10 max-sm:px-4">
+      <Button href="/login?next=/akun/jadwal" className="max-sm:h-10 max-sm:px-4">
         Booking Jadwal
       </Button>
     </>

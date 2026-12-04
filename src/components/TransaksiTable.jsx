@@ -18,7 +18,7 @@ function DaftarItem({ t, tampilStok }) {
   return (
     <ul className="grid gap-1">
       {t.items.map((i) => (
-        <li key={i.obat_id} className="text-[13px]">
+        <li key={i.fk_obat_id} className="text-[13px]">
           {i.jumlah}× {i.nama_obat}{' '}
           {i.butuh_resep && (
             <Badge warna="ungu" titik={false}>
