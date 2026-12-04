@@ -45,6 +45,8 @@ export async function daftarPasien(b) {
   const hash = await bcrypt.hash(password, PUTARAN_HASH);
 
   return transaksiDb(async (c) => {
+    const { rowCount } = await c.query(`SELECT 1 FROM users WHERE email = $1`, [email]);
+    if (rowCount > 0) throw new ErrorAplikasi('Email sudah terdaftar. Silakan masuk atau gunakan email lain.', 409);
     const { rows } = await c.query(
       `INSERT INTO users (nama_lengkap, email, password_hash, role) VALUES ($1, $2, $3, 'pasien')
        RETURNING id, nama_lengkap, email, role`,

@@ -27,7 +27,7 @@ DROP FUNCTION IF EXISTS fn_snapshot_detail_obat() CASCADE;
 CREATE TABLE users (
   id             SERIAL PRIMARY KEY,
   nama_lengkap   VARCHAR(120) NOT NULL,
-  email          VARCHAR(150) NOT NULL,
+  email          VARCHAR(150) UNIQUE NOT NULL,
   password_hash  TEXT         NOT NULL,
   role           VARCHAR(20)  NOT NULL,
   status_akun    VARCHAR(15)  NOT NULL DEFAULT 'active',

@@ -179,7 +179,7 @@ export const ATURAN = {
   },
   daftar: {
     nama_lengkap: { label: 'Nama lengkap', wajib: true, min: 3, maks: 120 },
-    email: { label: 'Email', wajib: true, jenis: 'email', domain: 'umum' },
+    email: { label: 'Email', wajib: true, jenis: 'email', domain: 'umum', maks: 150 },
     password: { label: 'Password', wajib: true, min: 8, maks: 72 },
     password2: { label: 'Ulangi password', wajib: true, samaDengan: 'password' },
   },
