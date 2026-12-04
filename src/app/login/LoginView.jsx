@@ -113,7 +113,6 @@ export default function LoginView({ tabAwal, next }) {
             Kelola jadwal konsultasi, pantau nomor antrean, dan akses riwayat perawatan gigi Anda dalam satu akun.
           </p>
         </div>
-        <ToothArt id="auth" className="animate-melayang absolute -right-12 bottom-16 w-48 opacity-90 md:w-72" />
         <div aria-hidden="true" />
       </aside>
 
