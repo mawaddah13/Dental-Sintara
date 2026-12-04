@@ -229,32 +229,49 @@ export function NomorAntrean({ nomor, className }) {
   );
 }
 
-/** kartu angka ringkasan. selalu bisa diklik (href) menuju data terkait */
-export function Kpi({ icon, value, label, href, gelap, aktif }) {
-  let gaya = 'glass';
+/** kartu angka ringkasan. bisa memakai href (tautan) atau onClick (filter langsung) */
+export function Kpi({ icon, value, label, href, onClick, gelap, aktif }) {
   let gayaIkon = 'bg-biru/10 text-biru';
   let gayaLabel = 'text-teks-pudar';
+  let lapisanGelap = 'opacity-0';
   if (gelap) {
-    gaya = 'bg-gradient-to-br from-navy to-biru-hover text-white shadow-[0_18px_40px_-20px_rgba(11,42,91,0.8)]';
-    gayaIkon = 'bg-white/15';
+    gayaIkon = 'bg-white/15 text-white';
     gayaLabel = 'text-white/75';
+    lapisanGelap = 'opacity-100';
+  }
+
+  const kelas = cn(
+    'glass group hover-lift relative flex w-full items-center gap-3.5 overflow-hidden rounded-3xl p-4 text-left transition-all duration-300 ease-halus md:p-5',
+    gelap && 'text-white shadow-[0_18px_40px_-20px_rgba(11,42,91,0.8)]',
+    aktif && 'ring-2 ring-biru ring-offset-2 ring-offset-latar',
+  );
+
+  const isi = (
+    <>
+      <span
+        aria-hidden="true"
+        className={cn('pointer-events-none absolute inset-0 bg-gradient-to-br from-navy to-biru-hover transition-opacity duration-300 ease-halus', lapisanGelap)}
+      />
+      {icon && <span className={cn('relative z-10 hidden size-11 shrink-0 place-items-center rounded-2xl transition-colors duration-300 ease-halus sm:grid', gayaIkon)}>{icon}</span>}
+      <div className="relative z-10 min-w-0">
+        <b className="block text-xl font-extrabold tracking-tight transition-colors duration-300 ease-halus md:text-2xl">{value}</b>
+        <span className={cn('block text-xs leading-snug transition-colors duration-300 ease-halus', gayaLabel)}>{label}</span>
+      </div>
+      <FiArrowUpRight className="absolute top-3.5 right-3.5 z-10 size-4 opacity-0 transition-all duration-300 group-hover:opacity-70 group-hover:rotate-45" />
+    </>
+  );
+
+  if (href) {
+    return (
+      <Link href={href} className={kelas}>
+        {isi}
+      </Link>
+    );
   }
   return (
-    <Link
-      href={href}
-      className={cn(
-        'group hover-lift relative flex items-center gap-3.5 rounded-3xl p-4 md:p-5',
-        gaya,
-        aktif && 'ring-2 ring-biru ring-offset-2 ring-offset-latar',
-      )}
-    >
-      {icon && <span className={cn('hidden size-11 shrink-0 place-items-center rounded-2xl sm:grid', gayaIkon)}>{icon}</span>}
-      <div className="min-w-0">
-        <b className="block text-xl font-extrabold tracking-tight md:text-2xl">{value}</b>
-        <span className={cn('block text-xs leading-snug', gayaLabel)}>{label}</span>
-      </div>
-      <FiArrowUpRight className="absolute top-3.5 right-3.5 size-4 opacity-0 transition-all duration-300 group-hover:opacity-70 group-hover:rotate-45" />
-    </Link>
+    <button type="button" onClick={onClick} aria-pressed={Boolean(aktif)} className={kelas}>
+      {isi}
+    </button>
   );
 }
 

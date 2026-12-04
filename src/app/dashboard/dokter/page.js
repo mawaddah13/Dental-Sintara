@@ -11,7 +11,7 @@ const STATUS_ANTREAN = Object.keys(URUTAN_STATUS);
 
 export default async function AntreanDokterPage({ searchParams }) {
   const sp = await searchParams;
-  const statusDipilih = pilihanUrl(sp.status, STATUS_ANTREAN);
+  const statusAwal = pilihanUrl(sp.status, STATUS_ANTREAN);
   const sesi = await ambilSesi();
   const dokterId = await idDokter(sesi.uid);
   const hariIni = await ambilHariIni();
@@ -22,8 +22,6 @@ export default async function AntreanDokterPage({ searchParams }) {
     .sort((a, b) => URUTAN_STATUS[a.status_kunjungan] - URUTAN_STATUS[b.status_kunjungan] || a.nomor_antrean - b.nomor_antrean);
   const jumlah = {};
   for (const s of STATUS_ANTREAN) jumlah[s] = semua.filter((k) => k.status_kunjungan === s).length;
-  let antrean = semua;
-  if (statusDipilih) antrean = semua.filter((k) => k.status_kunjungan === statusDipilih);
 
-  return <AntreanDokterView hariIni={hariIni} jadwal={jadwal} antrean={antrean} jumlah={jumlah} statusDipilih={statusDipilih} />;
+  return <AntreanDokterView hariIni={hariIni} jadwal={jadwal} antrean={semua} jumlah={jumlah} statusAwal={statusAwal} />;
 }

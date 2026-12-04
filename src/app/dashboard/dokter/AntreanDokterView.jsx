@@ -1,6 +1,7 @@
 'use client';
 
 // tampilan antrean pasien dokter
+import { useState } from 'react';
 import { FiAlertTriangle, FiCheckCircle, FiClock, FiEdit3, FiRotateCcw, FiUsers } from 'react-icons/fi';
 import DataTable from '@/components/DataTable';
 import { Badge, Button, Card, CardHead, Kpi, KpiRow, NomorAntrean, PageHeader, StatusKunjungan } from '@/components/ui';
@@ -36,7 +37,20 @@ function AksiAntrean({ k }) {
   return <span className="text-xs text-teks-pudar">Menunggu dipanggil</span>;
 }
 
-export default function AntreanDokterView({ hariIni, jadwal, antrean, jumlah, statusDipilih }) {
+export default function AntreanDokterView({ hariIni, jadwal, antrean, jumlah, statusAwal }) {
+  const [statusDipilih, setStatusDipilih] = useState(statusAwal || null);
+
+  const pilihStatus = (status) => {
+    if (statusDipilih === status) {
+      setStatusDipilih(null);
+    } else {
+      setStatusDipilih(status);
+    }
+  };
+
+  let daftarTampil = antrean;
+  if (statusDipilih) daftarTampil = antrean.filter((k) => k.status_kunjungan === statusDipilih);
+
   let infoSesi = 'Anda tidak memiliki sesi praktik hari ini.';
   if (jadwal.length > 0) infoSesi = `Sesi hari ini: ${jadwal.map((s) => `${jam(s.jam_mulai)}–${jam(s.jam_selesai)}`).join(', ')}`;
   let judulDaftar = 'Daftar antrean';
@@ -46,15 +60,15 @@ export default function AntreanDokterView({ hariIni, jadwal, antrean, jumlah, st
     <>
       <PageHeader title="Antrean pasien hari ini" subtitle={tanggalHari(hariIni)} />
       <KpiRow>
-        <Kpi gelap aktif={statusDipilih === 'diperiksa'} href="?status=diperiksa#daftar" icon={<FiEdit3 size={20} />} value={jumlah.diperiksa} label="Siap diperiksa" />
-        <Kpi aktif={statusDipilih === 'menunggu'} href="?status=menunggu#daftar" icon={<FiClock size={20} />} value={jumlah.menunggu} label="Di ruang tunggu" />
-        <Kpi aktif={statusDipilih === 'terjadwal'} href="?status=terjadwal#daftar" icon={<FiUsers size={20} />} value={jumlah.terjadwal} label="Belum datang" />
-        <Kpi aktif={statusDipilih === 'selesai'} href="?status=selesai#daftar" icon={<FiCheckCircle size={20} />} value={jumlah.selesai} label="Selesai" />
+        <Kpi gelap={statusDipilih === 'diperiksa'} aktif={statusDipilih === 'diperiksa'} onClick={() => pilihStatus('diperiksa')} icon={<FiEdit3 size={20} />} value={jumlah.diperiksa} label="Siap diperiksa" />
+        <Kpi gelap={statusDipilih === 'menunggu'} aktif={statusDipilih === 'menunggu'} onClick={() => pilihStatus('menunggu')} icon={<FiClock size={20} />} value={jumlah.menunggu} label="Di ruang tunggu" />
+        <Kpi gelap={statusDipilih === 'terjadwal'} aktif={statusDipilih === 'terjadwal'} onClick={() => pilihStatus('terjadwal')} icon={<FiUsers size={20} />} value={jumlah.terjadwal} label="Belum datang" />
+        <Kpi gelap={statusDipilih === 'selesai'} aktif={statusDipilih === 'selesai'} onClick={() => pilihStatus('selesai')} icon={<FiCheckCircle size={20} />} value={jumlah.selesai} label="Selesai" />
       </KpiRow>
       <Card id="daftar" className="scroll-mt-6">
         <CardHead title={judulDaftar} subtitle={infoSesi}>
           {statusDipilih && (
-            <Button href="/dashboard/dokter" size="xs" variant="kaca">
+            <Button onClick={() => setStatusDipilih(null)} size="xs" variant="kaca">
               <FiRotateCcw /> Tampilkan semua
             </Button>
           )}
@@ -70,7 +84,7 @@ export default function AntreanDokterView({ hariIni, jadwal, antrean, jumlah, st
             { key: 'status', label: 'Status', role: 'badge' },
             { key: 'aksi', label: 'Aksi', role: 'actions' },
           ]}
-          rows={antrean.map((k) => ({
+          rows={daftarTampil.map((k) => ({
             id: k.id,
             avatar: k.nama_pasien,
             cells: {

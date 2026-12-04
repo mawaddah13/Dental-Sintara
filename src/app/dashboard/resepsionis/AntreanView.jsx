@@ -18,23 +18,28 @@ const KOLOM_PAPAN = [
 function TiketAntrean({ k, kolom, index }) {
   const bisaBatal = ['terjadwal', 'menunggu'].includes(k.status_kunjungan);
   return (
-    <div className="animate-stagger grid gap-2.5 rounded-2xl bg-white/90 p-3 text-[13px] shadow-[0_8px_18px_-14px_rgba(20,72,184,0.7)]" style={{ '--i': index }}>
-      <div className="flex items-center gap-2.5">
-        <NomorAntrean nomor={k.nomor_antrean} className="size-9 text-sm" />
-        <div className="min-w-0">
-          <div className="truncate font-semibold">{k.nama_pasien}</div>
-          <div className="truncate text-xs text-teks-pudar">
-            {k.nama_dokter}, {jam(k.jam_mulai)}
+    <div
+      className="animate-stagger flex min-h-[148px] flex-col justify-between gap-2.5 rounded-2xl bg-white/90 p-3 text-[13px] shadow-[0_8px_18px_-14px_rgba(20,72,184,0.7)]"
+      style={{ '--i': index }}
+    >
+      <div className="grid gap-2">
+        <div className="flex items-center gap-2.5">
+          <NomorAntrean nomor={k.nomor_antrean} className="size-9 text-sm" />
+          <div className="min-w-0">
+            <div className="truncate font-semibold">{k.nama_pasien}</div>
+            <div className="truncate text-xs text-teks-pudar">
+              {k.nama_dokter}, {jam(k.jam_mulai)}
+            </div>
           </div>
         </div>
+        {k.jenis_kunjungan === 'walk-in' && (
+          <div>
+            <Badge warna="toska" titik={false}>
+              Walk-in
+            </Badge>
+          </div>
+        )}
       </div>
-      {k.jenis_kunjungan === 'walk-in' && (
-        <div>
-          <Badge warna="toska" titik={false}>
-            Walk-in
-          </Badge>
-        </div>
-      )}
       {(kolom.aksi || bisaBatal) && (
         <div className="flex flex-nowrap gap-1.5">
           {kolom.aksi && (
