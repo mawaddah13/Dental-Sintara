@@ -130,6 +130,9 @@ function cekSatuField(nilai, aturan, semuaData) {
     const hariIni = new Date().toISOString().slice(0, 10);
     if (v > hariIni) return 'Tanggal lahir tidak boleh melebihi hari ini.';
     if (v < '1900-01-01') return 'Tanggal lahir tidak masuk akal.';
+    const batasMin = new Date();
+    batasMin.setMonth(batasMin.getMonth() - 6);
+    if (v > batasMin.toISOString().slice(0, 10)) return 'Pasien minimal berusia 6 bulan.';
   }
   if (aturan.jenis === 'angka') {
     const n = Number(v);

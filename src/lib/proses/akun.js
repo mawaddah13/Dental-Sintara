@@ -21,6 +21,9 @@ const PUTARAN_HASH = 10;
 function dataPasien(b, fieldNama) {
   const tglLahir = wajibTanggal(b.tgl_lahir, 'Tanggal lahir');
   if (tglLahir > new Date().toISOString().slice(0, 10)) throw new ErrorAplikasi('Tanggal lahir tidak boleh melebihi hari ini.');
+  const batasMin = new Date();
+  batasMin.setMonth(batasMin.getMonth() - 6);
+  if (tglLahir > batasMin.toISOString().slice(0, 10)) throw new ErrorAplikasi('Pasien minimal berusia 6 bulan.');
   return {
     nama: wajibTeks(b[fieldNama], 'Nama lengkap', { min: 3, maks: 120 }),
     nik: wajibNik(b.nik),
