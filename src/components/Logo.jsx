@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { FaTooth } from 'react-icons/fa';
 import { cn } from './ui';
 
-export default function Logo({ href = '/', showText = true, subtitle = 'Klinik Gigi Terintegrasi', light = false, className, textClassName }) {
+export default function Logo({ href = '/', showText = true, light = false, className, textClassName }) {
   const [gagalMuat, setGagalMuat] = useState(false);
   const gambar = useRef(null);
 
@@ -37,7 +37,6 @@ export default function Logo({ href = '/', showText = true, subtitle = 'Klinik G
       {showText && (
         <span className={cn('leading-tight whitespace-nowrap', textClassName)}>
           <span className={cn('block text-[17px] font-extrabold tracking-tight', warnaNama)}>Dental Sintara</span>
-          {subtitle && <small className={cn('block text-[11px]', warnaSub)}>{subtitle}</small>}
         </span>
       )}
     </Link>

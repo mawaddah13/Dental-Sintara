@@ -10,9 +10,9 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata = {
-  title: { default: 'Dental Sintara | Klinik Gigi Terintegrasi', template: '%s | Dental Sintara' },
+  title: { default: 'Dental Sintara', template: '%s | Dental Sintara' },
   description: 'Booking dokter gigi, antrean, rekam medis, dan apotek klinik Dental Sintara dalam satu sistem.',
-  icons: { icon: '/images/logo.jpeg' },
+  icons: { icon: '/images/logo.png' },
 };
 
 export default function RootLayout({ children }) {

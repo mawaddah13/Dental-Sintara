@@ -3,7 +3,6 @@ import { DOMAIN_RESMI } from '@/lib/konstanta';
 
 export const KLINIK = {
   nama: 'Dental Sintara',
-  tagline: 'Klinik Gigi Terintegrasi',
   alamat: 'Jl. A. P. Pettarani No. 88, Makassar, Sulawesi Selatan',
   telepon: '(0411) 880 1234',
   whatsapp: '0812 3456 7890',

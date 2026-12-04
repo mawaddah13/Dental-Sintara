@@ -1,3 +1,4 @@
+
 'use client';
 
 // navbar halaman publik (kaca, menempel di atas)
@@ -22,12 +23,16 @@ function TombolPasien({ jumlah }) {
       >
         <FiShoppingBag size={18} />
         {jumlah > 0 && (
-          <b className="animate-pop-in absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-biru px-1 text-[11px] text-white">{jumlah}</b>
+          <b className="animate-pop-in absolute -top-1 -right-1 grid h-5 min-w-5 place-items-center rounded-full bg-biru px-1 text-[11px] text-white">
+            {jumlah}
+          </b>
         )}
       </Link>
+
       <Button href="/akun" className="max-sm:hidden">
         Akun Saya
       </Button>
+
       <Link
         href="/akun"
         aria-label="Akun Saya"
@@ -41,11 +46,9 @@ function TombolPasien({ jumlah }) {
 
 function TombolTamu() {
   return (
-    <>
-      <Button href="/login" className="max-sm:h-10 max-sm:px-4">
-        Masuk
-      </Button>
-    </>
+    <Button href="/login" className="max-sm:h-10 max-sm:px-4">
+      Masuk
+    </Button>
   );
 }
 
@@ -61,6 +64,7 @@ export default function Navbar({ isPasien }) {
 
   let labelMenu = 'Buka menu';
   let IkonMenu = FiMenu;
+
   if (terbuka) {
     labelMenu = 'Tutup menu';
     IkonMenu = FiX;
@@ -86,6 +90,7 @@ export default function Navbar({ isPasien }) {
       const id = tujuanSetelahPindah.current;
       tujuanSetelahPindah.current = null;
       const target = document.getElementById(id);
+
       if (target) {
         kunciAktifSementara(`/#${id}`);
         window.history.replaceState(null, '', `/#${id}`);
@@ -102,33 +107,47 @@ export default function Navbar({ isPasien }) {
     const perbaruiAktifSaatScroll = () => {
       if (sedangGulir.current) return;
 
-      const diPalingBawah = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40;
+      const diPalingBawah =
+        window.innerHeight + window.scrollY >=
+        document.documentElement.scrollHeight - 40;
+
       if (diPalingBawah) {
         setBagianAktif('/#kontak');
         return;
       }
 
       let terpilih = '/';
+
       for (let i = BAGIAN_BERANDA.length - 1; i >= 0; i -= 1) {
         const id = BAGIAN_BERANDA[i];
         const el = document.getElementById(id);
+
         if (el && el.getBoundingClientRect().top <= 180) {
           terpilih = `/#${id}`;
           break;
         }
       }
+
       setBagianAktif(terpilih);
     };
 
-    window.addEventListener('scroll', perbaruiAktifSaatScroll, { passive: true });
-    return () => window.removeEventListener('scroll', perbaruiAktifSaatScroll);
+    window.addEventListener('scroll', perbaruiAktifSaatScroll, {
+      passive: true,
+    });
+
+    return () =>
+      window.removeEventListener('scroll', perbaruiAktifSaatScroll);
   }, [pathname]);
 
   useEffect(() => () => clearTimeout(timerGulir.current), []);
 
   const tanganiKlik = (e, href) => {
     setTerbuka(false);
-    if (e.currentTarget && typeof e.currentTarget.blur === 'function') {
+
+    if (
+      e.currentTarget &&
+      typeof e.currentTarget.blur === 'function'
+    ) {
       e.currentTarget.blur();
     }
 
@@ -144,6 +163,7 @@ export default function Navbar({ isPasien }) {
       if (href.startsWith('/#')) {
         const id = href.slice(2);
         const target = document.getElementById(id);
+
         if (target) {
           e.preventDefault();
           kunciAktifSementara(href);
@@ -151,6 +171,7 @@ export default function Navbar({ isPasien }) {
           target.scrollIntoView({ behavior: 'smooth' });
         }
       }
+
       return;
     }
 
@@ -163,7 +184,6 @@ export default function Navbar({ isPasien }) {
 
   return (
     <div className="sticky top-3 z-40 px-3 pt-3 md:px-5">
-      {/* hp: hamburger kiri, logo tengah, tombol kanan. layar lebar: logo kiri, menu tengah, tombol kanan */}
       <nav
         className="glass-pekat relative mx-auto flex h-16 max-w-[1200px] items-center justify-between gap-2 rounded-full px-2 lg:gap-3 lg:pr-2 lg:pl-6"
         aria-label="Navigasi utama"
@@ -177,9 +197,12 @@ export default function Navbar({ isPasien }) {
           <IkonMenu />
         </button>
 
-        {/* di hp logo diletakkan tepat di tengah navbar, tidak terdorong lebar tombol kiri/kanan */}
-        <div onClick={(e) => tanganiKlik(e, '/')} className="absolute left-1/2 -translate-x-1/2 lg:static lg:translate-x-0">
-          <Logo textClassName="max-[359px]:hidden [&_small]:hidden xl:[&_small]:block" />
+        {/* Logo berada di tengah secara vertikal */}
+        <div
+          onClick={(e) => tanganiKlik(e, '/')}
+          className="absolute left-1/2 flex -translate-x-1/2 items-center lg:static lg:translate-x-0"
+        >
+          <Logo />
         </div>
 
         <ul className="hidden items-center gap-1 lg:flex">
@@ -209,15 +232,23 @@ export default function Navbar({ isPasien }) {
                 <Link
                   href={l.href}
                   onClick={(e) => tanganiKlik(e, l.href)}
-                  className={cn('block rounded-2xl px-4 py-3 text-sm font-medium hover:bg-biru/10 hover:text-biru', bagianAktif === l.href && 'bg-biru/10 text-biru')}
+                  className={cn(
+                    'block rounded-2xl px-4 py-3 text-sm font-medium hover:bg-biru/10 hover:text-biru',
+                    bagianAktif === l.href && 'bg-biru/10 text-biru'
+                  )}
                 >
                   {l.label}
                 </Link>
               </li>
             ))}
+
             {!isPasien && (
               <li>
-                <Link href="/login" onClick={() => setTerbuka(false)} className="block rounded-2xl px-4 py-3 text-sm font-semibold text-biru hover:bg-biru/10">
+                <Link
+                  href="/login"
+                  onClick={() => setTerbuka(false)}
+                  className="block rounded-2xl px-4 py-3 text-sm font-semibold text-biru hover:bg-biru/10"
+                >
                   Masuk / Daftar
                 </Link>
               </li>

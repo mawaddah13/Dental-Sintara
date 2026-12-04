@@ -21,7 +21,7 @@ export default function Footer() {
           <div>
             <Logo />
             <p className="mt-4 max-w-[320px] text-[13px] leading-relaxed text-teks-pudar">
-              Klinik perawatan kesehatan gigi dan mulut terintegrasi dengan layanan reservasi jadwal daring, pemantauan antrean, dan apotek klinik.
+              Dental Sintara menyediakan layanan perawatan gigi dan mulut, reservasi jadwal secara online, pemantauan antrean, serta layanan apotek klinik.
             </p>
             <div className="mt-4 flex items-start gap-2.5 text-[13px] text-teks-sedang">
               <FiMapPin className="mt-0.5 size-4 shrink-0 text-biru" />
