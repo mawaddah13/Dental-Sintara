@@ -86,6 +86,40 @@ export function TombolBatal({ onBatal, label = 'Batalkan', keterangan, size = 's
   );
 }
 
+/** tombol yang membuka modal isian alasan wajib, untuk menolak obat / membatalkan pesanan. fungsi kirim mengembalikan { ok, message } */
+export function TombolAlasan({ label, judul, keterangan, labelKirim, placeholder, aturan = ATURAN.alasanBatal, onKirim, size = 'xs', variant = 'bahaya', className }) {
+  const [terbuka, setTerbuka] = useState(false);
+  const { errors, kirimForm, saatDiubah, sedangProses } = useForm({
+    aturan,
+    kirim: (data) => onKirim(data.alasan),
+    setelahBerhasil: () => setTerbuka(false),
+  });
+  let teksTombol = labelKirim;
+  if (sedangProses) teksTombol = 'Memproses…';
+  return (
+    <>
+      <Button variant={variant} size={size} className={className} onClick={() => setTerbuka(true)}>
+        {label}
+      </Button>
+      <Modal open={terbuka} onClose={() => setTerbuka(false)} title={judul} subtitle={keterangan}>
+        <form onSubmit={kirimForm} onChange={saatDiubah} noValidate>
+          <Field label={aturan.alasan.label} error={errors.alasan}>
+            <textarea name="alasan" className="input" maxLength={500} placeholder={placeholder} />
+          </Field>
+          <div className="mt-6 flex justify-end gap-2">
+            <Button variant="hantu" onClick={() => setTerbuka(false)}>
+              Kembali
+            </Button>
+            <Button type="submit" variant="bahaya" disabled={sedangProses}>
+              {teksTombol}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+    </>
+  );
+}
+
 function KontrolForm({ field, nilai, ...sisa }) {
   // sisa berisi aria-invalid dari komponen field
   const umum = { name: field.name, placeholder: field.placeholder, ...sisa };
