@@ -1,6 +1,6 @@
 // aturan bisnis transaksi obat: checkout keranjang / tebus resep & verifikasi pesanan (br-08)
 import { transaksiDb } from '../db';
-import { ErrorAplikasi, wajibBulat, wajibPilihan } from '../validasi';
+import { ErrorAplikasi, wajibBulat, wajibPilihan, wajibTeks } from '../validasi';
 
 /** pasien checkout, body: { fk_kunjungan_id (opsional), items: [{ fk_obat_id, jumlah }] } */
 export async function checkout(userId, b) {
@@ -48,19 +48,18 @@ export async function checkout(userId, b) {
       if (it.jumlah > o.stok) throw new ErrorAplikasi(`Stok ${o.nama_obat} tidak mencukupi (tersisa ${o.stok}).`);
       let r = null;
       if (resep) r = resep.find((x) => Number(x.fk_obat_id) === o.id);
-      if (o.butuh_resep) {
-        if (!r) throw new ErrorAplikasi(`${o.nama_obat} adalah obat resep dan hanya dapat dibeli melalui Tebus Resep.`);
-        if (it.jumlah > Number(r.jumlah)) throw new ErrorAplikasi(`Jumlah ${o.nama_obat} melebihi resep dokter (maksimal ${r.jumlah}).`);
-      }
       const subtotal = Number(o.harga) * it.jumlah;
       total += subtotal;
-      // asal obat ditentukan server (bukan dari browser): 'resep' bila ada di resep dokter & jumlahnya tidak melebihi resep.
-      // obat pilihan sendiri menunggu keputusan resepsionis, obat resep langsung disetujui
+      // asal obat ditentukan server, bukan dari browser:
+      // - ada di resep dokter & jumlahnya tidak melebihi resep = 'resep', langsung disetujui
+      // - obat bebas pilihan sendiri = 'mandiri', langsung disetujui
+      // - obat keras (butuh resep) pilihan sendiri = 'mandiri', menunggu keputusan resepsionis
       let sumber = 'mandiri';
-      let statusSetuju = 'menunggu';
+      let statusSetuju = 'disetujui';
       if (r && it.jumlah <= Number(r.jumlah)) {
         sumber = 'resep';
-        statusSetuju = 'disetujui';
+      } else if (o.butuh_resep) {
+        statusSetuju = 'menunggu';
       }
       // nama, satuan & status resep disalin supaya riwayat tetap terbaca walau obatnya nanti dihapus
       return {
@@ -97,13 +96,15 @@ export async function checkout(userId, b) {
   });
 
   let pesan = `Pesanan ${trx.kode_transaksi} dibuat. Silakan bayar & ambil obat di kasir klinik.`;
-  if (trx.ada_menunggu) pesan = `Pesanan ${trx.kode_transaksi} dibuat. Obat pilihan sendiri menunggu persetujuan resepsionis sebelum bisa diambil.`;
+  if (trx.ada_menunggu) pesan = `Pesanan ${trx.kode_transaksi} dibuat. Obat keras pilihan sendiri menunggu persetujuan resepsionis sebelum bisa diambil.`;
   return { message: pesan, transaksi: trx };
 }
 
-/** resepsionis memutuskan obat pilihan pasien: disetujui (boleh) / ditolak (tidak). obat dari resep dokter tidak perlu diputuskan */
-export async function putuskanItem(sesi, transaksiId, detailId, keputusan) {
+/** resepsionis memutuskan obat keras pilihan pasien: disetujui / ditolak (alasan wajib). obat resep & obat bebas tidak perlu diputuskan */
+export async function putuskanItem(sesi, transaksiId, detailId, keputusan, alasan) {
   const hasil = wajibPilihan(keputusan, 'Keputusan', ['disetujui', 'ditolak']);
+  let alasanTolak = null;
+  if (hasil === 'ditolak') alasanTolak = wajibTeks(alasan, 'Alasan penolakan', { min: 5, maks: 500 });
   const message = await transaksiDb(async (c) => {
     const { rows } = await c.query(`SELECT id, kode_transaksi, status_transaksi FROM transaksi_obat WHERE id = $1 FOR UPDATE`, [transaksiId]);
     const t = rows[0];
@@ -111,14 +112,14 @@ export async function putuskanItem(sesi, transaksiId, detailId, keputusan) {
     if (t.status_transaksi !== 'menunggu_konfirmasi') throw new ErrorAplikasi('Obat hanya dapat diputuskan selama pesanan masih menunggu konfirmasi.');
 
     const { rows: dr } = await c.query(
-      `SELECT id, nama_obat, sumber FROM detail_transaksi_obat WHERE id = $1 AND fk_transaksi_id = $2`,
+      `SELECT id, nama_obat, sumber, butuh_resep FROM detail_transaksi_obat WHERE id = $1 AND fk_transaksi_id = $2`,
       [detailId, transaksiId],
     );
     const d = dr[0];
     if (!d) throw new ErrorAplikasi('Item pesanan tidak ditemukan.', 404);
-    if (d.sumber !== 'mandiri') throw new ErrorAplikasi('Obat dari resep dokter tidak perlu diputuskan.');
+    if (d.sumber !== 'mandiri' || !d.butuh_resep) throw new ErrorAplikasi('Obat ini tidak perlu persetujuan resepsionis.');
 
-    await c.query(`UPDATE detail_transaksi_obat SET status_persetujuan = $2 WHERE id = $1`, [detailId, hasil]);
+    await c.query(`UPDATE detail_transaksi_obat SET status_persetujuan = $2, alasan_tolak = $3 WHERE id = $1`, [detailId, hasil, alasanTolak]);
     // total hanya menghitung obat yang tidak ditolak
     const { rows: sisa } = await c.query(
       `UPDATE transaksi_obat SET total_harga = (SELECT COALESCE(SUM(subtotal), 0) FROM detail_transaksi_obat WHERE fk_transaksi_id = $1 AND status_persetujuan <> 'ditolak')
@@ -127,7 +128,10 @@ export async function putuskanItem(sesi, transaksiId, detailId, keputusan) {
       [transaksiId],
     );
     if (sisa[0].jumlah_sisa === 0) {
-      await c.query(`UPDATE transaksi_obat SET status_transaksi = 'batal', fk_diproses_oleh = $2 WHERE id = $1`, [transaksiId, sesi.uid]);
+      await c.query(
+        `UPDATE transaksi_obat SET status_transaksi = 'batal', fk_diproses_oleh = $2, alasan_batal = $3 WHERE id = $1`,
+        [transaksiId, sesi.uid, `Semua obat ditolak resepsionis. ${alasanTolak}`],
+      );
       return `${d.nama_obat} ditolak. Semua obat ditolak, pesanan ${t.kode_transaksi} dibatalkan.`;
     }
     if (hasil === 'ditolak') return `${d.nama_obat} ditolak. Total pesanan diperbarui.`;
@@ -142,9 +146,12 @@ const TRANSISI = {
   batal: ['menunggu_konfirmasi', 'siap_diambil'],
 };
 
-/** alur: menunggu_konfirmasi -> siap_diambil -> selesai (stok berkurang atomik) atau batal */
-export async function ubahStatusTransaksi(sesi, id, status) {
+/** alur: menunggu_konfirmasi -> siap_diambil -> selesai (stok berkurang atomik) atau batal (resepsionis wajib isi alasan) */
+export async function ubahStatusTransaksi(sesi, id, status, alasan) {
   const target = wajibPilihan(status, 'Status', Object.keys(TRANSISI));
+  let alasanBatal = null;
+  if (target === 'batal' && sesi.role === 'pasien') alasanBatal = 'Dibatalkan oleh pasien.';
+  if (target === 'batal' && sesi.role !== 'pasien') alasanBatal = wajibTeks(alasan, 'Alasan pembatalan', { min: 5, maks: 500 });
   const message = await transaksiDb(async (c) => {
     const { rows } = await c.query(
       `SELECT id, fk_pasien_id, kode_transaksi, status_transaksi FROM transaksi_obat WHERE id = $1 FOR UPDATE`,
@@ -171,7 +178,7 @@ export async function ubahStatusTransaksi(sesi, id, status) {
     );
     if (target === 'siap_diambil') {
       if (items.some((i) => i.status_persetujuan === 'menunggu')) {
-        throw new ErrorAplikasi('Masih ada obat pilihan pasien yang belum diputuskan. Pilih Boleh atau Tidak untuk setiap obat tersebut.');
+        throw new ErrorAplikasi('Masih ada obat keras pilihan pasien yang belum diputuskan. Pilih Setujui atau Tolak untuk setiap obat tersebut.');
       }
       if (!items.some((i) => i.status_persetujuan === 'disetujui')) throw new ErrorAplikasi('Tidak ada obat yang disetujui. Batalkan pesanan ini.');
       const kurang = items.find((i) => i.status_persetujuan !== 'ditolak' && i.jumlah > i.stok);
@@ -187,7 +194,12 @@ export async function ubahStatusTransaksi(sesi, id, status) {
     }
     let diprosesOleh = null;
     if (sesi.role === 'resepsionis') diprosesOleh = sesi.uid;
-    await c.query(`UPDATE transaksi_obat SET status_transaksi = $2, fk_diproses_oleh = $3 WHERE id = $1`, [id, target, diprosesOleh]);
+    await c.query(`UPDATE transaksi_obat SET status_transaksi = $2, fk_diproses_oleh = $3, alasan_batal = $4 WHERE id = $1`, [
+      id,
+      target,
+      diprosesOleh,
+      alasanBatal,
+    ]);
     const pesan = {
       siap_diambil: `Pesanan ${t.kode_transaksi} siap diambil.`,
       selesai: `Pesanan ${t.kode_transaksi} selesai. Stok obat diperbarui.`,
