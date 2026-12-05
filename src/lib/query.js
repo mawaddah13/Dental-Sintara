@@ -339,7 +339,8 @@ export async function daftarTransaksi({ pasienId = null, status = null, q = '', 
             COALESCE(JSON_AGG(JSON_BUILD_OBJECT(
               'fk_obat_id', o.id, 'nama_obat', COALESCE(o.nama_obat, dt.nama_obat), 'satuan', COALESCE(o.satuan, dt.satuan),
               'stok', COALESCE(o.stok, 0), 'butuh_resep', COALESCE(o.butuh_resep, dt.butuh_resep, FALSE),
-              'jumlah', dt.jumlah, 'harga_satuan', dt.harga_satuan, 'subtotal', dt.subtotal
+              'jumlah', dt.jumlah, 'harga_satuan', dt.harga_satuan, 'subtotal', dt.subtotal,
+              'detail_id', dt.id, 'sumber', dt.sumber, 'status_persetujuan', dt.status_persetujuan
             ) ORDER BY COALESCE(o.nama_obat, dt.nama_obat)) FILTER (WHERE dt.id IS NOT NULL), '[]') AS items
        FROM transaksi_obat t
        JOIN pasien ps ON ps.id = t.fk_pasien_id

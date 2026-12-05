@@ -11,9 +11,11 @@ import { apiTransaksi } from '@/lib/browser/api';
 
 function AksiPesanan({ t }) {
   if (!TRANSAKSI_AKTIF.includes(t.status_transaksi)) return <span className="hidden lg:inline text-teks-pudar">-</span>;
-  const kurang = t.items.find((i) => i.jumlah > i.stok);
+  const kurang = t.items.find((i) => i.status_persetujuan !== 'ditolak' && i.jumlah > i.stok);
+  const menunggu = t.items.filter((i) => i.status_persetujuan === 'menunggu').length;
   let alasanKonfirmasi = null;
   if (kurang) alasanKonfirmasi = `Stok ${kurang.nama_obat} tersisa ${kurang.stok}, pesanan belum bisa dikonfirmasi.`;
+  if (menunggu > 0) alasanKonfirmasi = `${menunggu} obat pilihan pasien belum diputuskan. Pilih Boleh atau Tidak dulu.`;
   return (
     <>
       {t.status_transaksi === 'menunggu_konfirmasi' && (
@@ -35,10 +37,34 @@ function AksiPesanan({ t }) {
   );
 }
 
+/** keputusan resepsionis untuk obat pilihan pasien sendiri (obat dari resep dokter tidak perlu diputuskan) */
+function AksiItem({ t, i }) {
+  if (t.status_transaksi !== 'menunggu_konfirmasi' || i.sumber !== 'mandiri') return null;
+  return (
+    <span className="inline-flex gap-1">
+      {i.status_persetujuan !== 'disetujui' && (
+        <TombolAksi size="xs" variant="sukses" onRun={() => apiTransaksi.putuskanItem(t.id, i.detail_id, 'disetujui')}>
+          Boleh
+        </TombolAksi>
+      )}
+      {i.status_persetujuan !== 'ditolak' && (
+        <TombolAksi
+          size="xs"
+          variant="bahaya"
+          konfirmasi={`Tolak ${i.nama_obat}? Obat ini tidak akan dihitung di pesanan.`}
+          onRun={() => apiTransaksi.putuskanItem(t.id, i.detail_id, 'ditolak')}
+        >
+          Tidak
+        </TombolAksi>
+      )}
+    </span>
+  );
+}
+
 export default function PesananObatView({ filter, transaksi }) {
   return (
     <>
-      <PageHeader title="Verifikasi pesanan obat" subtitle="Konfirmasi pesanan, siapkan obat, lalu selesaikan setelah pembayaran diterima. Stok berkurang saat pesanan selesai." />
+      <PageHeader title="Verifikasi pesanan obat" subtitle="Putuskan obat pilihan pasien (Boleh / Tidak), konfirmasi pesanan, siapkan obat, lalu selesaikan setelah pembayaran diterima. Stok berkurang saat pesanan selesai." />
       <Card>
         <FilterBar
           action="/dashboard/resepsionis/pesanan-obat"
@@ -50,7 +76,7 @@ export default function PesananObatView({ filter, transaksi }) {
             { name: 'urut', label: 'Urutkan', type: 'select', all: false, options: URUTAN.transaksi },
           ]}
         />
-        <TransaksiTable transaksi={transaksi} tampilPasien tampilStok empty="Tidak ada pesanan obat pada filter ini." aksi={(t) => <AksiPesanan t={t} />} />
+        <TransaksiTable transaksi={transaksi} tampilPasien tampilStok empty="Tidak ada pesanan obat pada filter ini." aksi={(t) => <AksiPesanan t={t} />} aksiItem={(t, i) => <AksiItem t={t} i={i} />} />
       </Card>
     </>
   );

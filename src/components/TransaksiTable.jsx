@@ -13,26 +13,56 @@ function judulBaris(t, tampilPasien) {
   return { judul: t.kode_transaksi, sub: 'Pembelian apotek' };
 }
 
-function DaftarItem({ t, tampilStok }) {
+/** penanda asal obat: resep dokter atau pilihan pasien sendiri (beserta keputusan resepsionis) */
+function LabelItem({ i }) {
+  return (
+    <>
+      {i.sumber === 'resep' && (
+        <Badge warna="ungu" titik={false}>
+          Resep dokter
+        </Badge>
+      )}
+      {i.sumber === 'mandiri' && (
+        <Badge warna="abu" titik={false}>
+          Pilihan sendiri
+        </Badge>
+      )}
+      {i.status_persetujuan === 'menunggu' && (
+        <Badge warna="kuning" titik={false}>
+          Menunggu persetujuan
+        </Badge>
+      )}
+      {i.status_persetujuan === 'ditolak' && (
+        <Badge warna="merah" titik={false}>
+          Ditolak
+        </Badge>
+      )}
+    </>
+  );
+}
+
+function DaftarItem({ t, tampilStok, aksiItem }) {
   const cekStok = tampilStok && TRANSAKSI_AKTIF.includes(t.status_transaksi);
   return (
-    <ul className="grid gap-1">
-      {t.items.map((i) => (
-        <li key={i.fk_obat_id} className="text-[13px]">
-          {i.jumlah}× {i.nama_obat}{' '}
-          {i.butuh_resep && (
-            <Badge warna="ungu" titik={false}>
-              Resep
-            </Badge>
-          )}
-          {cekStok && <span className={cn('ml-1 text-xs', i.jumlah > i.stok && 'font-semibold text-merah', i.jumlah <= i.stok && 'text-teks-pudar')}>(stok {i.stok})</span>}
-        </li>
-      ))}
+    <ul className="grid gap-1.5">
+      {t.items.map((i) => {
+        const ditolak = i.status_persetujuan === 'ditolak';
+        return (
+          <li key={i.detail_id} className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
+            <span className={cn(ditolak && 'text-teks-pudar line-through')}>
+              {i.jumlah}× {i.nama_obat}
+            </span>
+            <LabelItem i={i} />
+            {cekStok && !ditolak && <span className={cn('text-xs', i.jumlah > i.stok && 'font-semibold text-merah', i.jumlah <= i.stok && 'text-teks-pudar')}>(stok {i.stok})</span>}
+            {aksiItem && aksiItem(t, i)}
+          </li>
+        );
+      })}
     </ul>
   );
 }
 
-export default function TransaksiTable({ transaksi, aksi, tampilPasien = false, tampilStok = false, empty }) {
+export default function TransaksiTable({ transaksi, aksi, aksiItem, tampilPasien = false, tampilStok = false, empty }) {
   let labelJudul = 'Pesanan';
   if (tampilPasien) labelJudul = 'Pasien';
   return (
@@ -62,7 +92,7 @@ export default function TransaksiTable({ transaksi, aksi, tampilPasien = false, 
                 {t.diproses_oleh_nama && <div className="text-xs text-teks-pudar">oleh {t.diproses_oleh_nama}</div>}
               </>
             ),
-            items: <DaftarItem t={t} tampilStok={tampilStok} />,
+            items: <DaftarItem t={t} tampilStok={tampilStok} aksiItem={aksiItem} />,
             total: rupiah(t.total_harga),
             status: <StatusTransaksi status={t.status_transaksi} />,
             aksi: aksi(t),

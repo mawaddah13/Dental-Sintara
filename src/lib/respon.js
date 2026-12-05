@@ -26,6 +26,8 @@ const PESAN_CONSTRAINT = {
   ck_kunjungan_alasan_batal: 'Alasan pembatalan wajib diisi.',
   ck_kunjungan_jadwal_aktif: 'Jadwal tidak dapat dihapus karena masih ada kunjungan yang belum selesai atau dibatalkan.',
   uq_pemeriksaan_kunjungan: 'Kunjungan ini sudah memiliki hasil pemeriksaan.',
+  ck_detail_sumber: 'Sumber obat tidak valid.',
+  ck_detail_setuju: 'Status persetujuan obat tidak valid.',
   uq_obat_kode: 'Kode obat sudah dipakai.',
   ck_obat_stok: 'Stok obat tidak mencukupi / tidak boleh negatif.',
   ck_obat_harga: 'Harga tidak boleh negatif.',

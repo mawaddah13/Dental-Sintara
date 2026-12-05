@@ -44,6 +44,7 @@ export const apiTransaksi = {
     });
   },
   ubahStatus: (id, status) => panggil(`/api/transaksi-obat/${id}`, 'PATCH', { status }),
+  putuskanItem: (id, detailId, keputusan) => panggil(`/api/transaksi-obat/${id}/item/${detailId}`, 'PATCH', { keputusan }),
 };
 
 /** sesi jadwal + sisa kuota untuk dokter & tanggal yang dipilih (form booking) */

@@ -32,15 +32,21 @@ function BarisItem({ item }) {
       <div>
         <div className="font-semibold">
           {item.nama_obat}{' '}
-          {item.butuh_resep && (
+          {item.dari_resep && (
             <Badge warna="ungu" titik={false}>
-              Resep
+              Resep dokter
+            </Badge>
+          )}
+          {!item.dari_resep && (
+            <Badge warna="abu" titik={false}>
+              Pilihan sendiri
             </Badge>
           )}
         </div>
         <div className="text-xs text-teks-pudar">
           {item.satuan}, {rupiah(item.harga)} per item
         </div>
+        {!item.dari_resep && <div className="mt-0.5 text-xs text-kuning">Perlu persetujuan resepsionis</div>}
       </div>
       <div className="inline-flex items-center rounded-full border border-navy/10 bg-white/85">
         <button onClick={() => ubahJumlah(item.fk_obat_id, -1)} aria-label="Kurangi" className="grid size-8 place-items-center text-teks-sedang">
@@ -113,6 +119,11 @@ export default function KeranjangView() {
             <Button className="mt-4 w-full" onClick={buatPesanan} disabled={sedangProses}>
               {teksTombol}
             </Button>
+            {keranjang.items.some((i) => !i.dari_resep) && (
+              <p className="mt-3 text-[13px] text-teks-pudar">
+                Obat <b>pilihan sendiri</b> perlu disetujui resepsionis sebelum bisa diambil. Obat yang ditolak tidak dihitung di total.
+              </p>
+            )}
             <p className="mt-3 text-[13px] text-teks-pudar">Stok obat berkurang setelah resepsionis menyelesaikan pesanan Anda di kasir.</p>
           </Card>
         </div>

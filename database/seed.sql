@@ -504,8 +504,11 @@ FROM pasien p
 WHERE p.nik = '7371010411900004';
 
 -- isi tiap transaksi
-INSERT INTO detail_transaksi_obat (fk_transaksi_id, fk_obat_id, nama_obat, satuan, butuh_resep, jumlah, harga_satuan, subtotal)
-SELECT t.id, o.id, o.nama_obat, o.satuan, o.butuh_resep, v.jumlah, o.harga, o.harga * v.jumlah
+-- obat wajib resep berasal dari resep dokter; pesanan yang belum dikonfirmasi menunggu keputusan resepsionis untuk obat pilihan sendiri
+INSERT INTO detail_transaksi_obat (fk_transaksi_id, fk_obat_id, nama_obat, satuan, butuh_resep, jumlah, harga_satuan, subtotal, sumber, status_persetujuan)
+SELECT t.id, o.id, o.nama_obat, o.satuan, o.butuh_resep, v.jumlah, o.harga, o.harga * v.jumlah,
+  CASE WHEN o.butuh_resep THEN 'resep' ELSE 'mandiri' END,
+  CASE WHEN t.status_transaksi = 'menunggu_konfirmasi' AND NOT o.butuh_resep THEN 'menunggu' ELSE 'disetujui' END
 FROM (VALUES
   ('7371014507990002', 'OBT-007', 1),
   ('7371014507990002', 'OBT-009', 1),

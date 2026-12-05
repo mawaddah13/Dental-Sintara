@@ -251,10 +251,15 @@ CREATE TABLE detail_transaksi_obat (
   jumlah           INTEGER       NOT NULL,
   harga_satuan     NUMERIC(12,2) NOT NULL,
   subtotal         NUMERIC(12,2) NOT NULL,
+  -- sumber: 'resep' = dari resep dokter (otomatis disetujui), 'mandiri' = pilihan pasien sendiri (diputuskan resepsionis)
+  sumber               VARCHAR(10)  NOT NULL DEFAULT 'mandiri',
+  status_persetujuan   VARCHAR(10)  NOT NULL DEFAULT 'disetujui',
   CONSTRAINT uq_detail_transaksi_obat UNIQUE (fk_transaksi_id, fk_obat_id),
   CONSTRAINT ck_detail_jumlah   CHECK (jumlah > 0),
   CONSTRAINT ck_detail_harga    CHECK (harga_satuan >= 0),
-  CONSTRAINT ck_detail_subtotal CHECK (subtotal = jumlah * harga_satuan)
+  CONSTRAINT ck_detail_subtotal CHECK (subtotal = jumlah * harga_satuan),
+  CONSTRAINT ck_detail_sumber   CHECK (sumber IN ('resep', 'mandiri')),
+  CONSTRAINT ck_detail_setuju   CHECK (status_persetujuan IN ('menunggu', 'disetujui', 'ditolak'))
 );
 
 -- indeks untuk pencarian & laporan
