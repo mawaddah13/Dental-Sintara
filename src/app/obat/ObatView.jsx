@@ -49,7 +49,7 @@ export default function ObatView({ filter, obat, isPasien }) {
                 </div>
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs text-teks-pudar">{o.kategori_obat}</span>
-                  {o.butuh_resep && <Badge warna="ungu" titik={false}>Perlu resep</Badge>}
+                  {o.butuh_resep && <Badge warna="ungu" titik={false}>Obat keras</Badge>}
                 </div>
                 <h3 className="text-[15px] font-bold">{o.nama_obat}</h3>
                 <div className="text-xs text-teks-pudar">{o.satuan}</div>

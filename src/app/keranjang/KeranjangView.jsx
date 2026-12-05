@@ -26,6 +26,11 @@ function KeranjangKosong() {
   );
 }
 
+/** obat keras yang dibeli tanpa resep harus disetujui resepsionis. obat bebas & obat resep langsung disetujui */
+function perluSetuju(item) {
+  return item.butuh_resep && !item.dari_resep;
+}
+
 function BarisItem({ item }) {
   return (
     <div className="grid grid-cols-[1fr_auto] items-center gap-3 border-b border-navy/8 py-4 last:border-0 sm:grid-cols-[1fr_auto_auto_auto]">
@@ -46,7 +51,7 @@ function BarisItem({ item }) {
         <div className="text-xs text-teks-pudar">
           {item.satuan}, {rupiah(item.harga)} per item
         </div>
-        {!item.dari_resep && <div className="mt-0.5 text-xs text-kuning">Perlu persetujuan resepsionis</div>}
+        {perluSetuju(item) && <div className="mt-0.5 text-xs text-kuning">Obat keras, perlu persetujuan resepsionis</div>}
       </div>
       <div className="inline-flex items-center rounded-full border border-navy/10 bg-white/85">
         <button onClick={() => ubahJumlah(item.fk_obat_id, -1)} aria-label="Kurangi" className="grid size-8 place-items-center text-teks-sedang">
@@ -119,9 +124,9 @@ export default function KeranjangView() {
             <Button className="mt-4 w-full" onClick={buatPesanan} disabled={sedangProses}>
               {teksTombol}
             </Button>
-            {keranjang.items.some((i) => !i.dari_resep) && (
+            {keranjang.items.some(perluSetuju) && (
               <p className="mt-3 text-[13px] text-teks-pudar">
-                Obat <b>pilihan sendiri</b> perlu disetujui resepsionis sebelum bisa diambil. Obat yang ditolak tidak dihitung di total.
+                <b>Obat keras</b> tanpa resep perlu disetujui resepsionis sebelum bisa diambil. Obat yang ditolak tidak dihitung di total.
               </p>
             )}
             <p className="mt-3 text-[13px] text-teks-pudar">Stok obat berkurang setelah resepsionis menyelesaikan pesanan Anda di kasir.</p>
