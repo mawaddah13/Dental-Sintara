@@ -11,15 +11,6 @@ export function TombolTambahKeranjang({ obat, isPasien }) {
   const router = useRouter();
   const tampilkan = useNotifikasi();
 
-  if (obat.butuh_resep) {
-    let tujuan = '/login?next=/akun/riwayat';
-    if (isPasien) tujuan = '/akun/riwayat';
-    return (
-      <Button size="sm" variant="lembut" href={tujuan}>
-        Tebus resep
-      </Button>
-    );
-  }
   if (obat.stok <= 0) {
     return (
       <Button size="sm" disabled>
@@ -33,7 +24,9 @@ export function TombolTambahKeranjang({ obat, isPasien }) {
       return;
     }
     tambahKeKeranjang(obat);
-    tampilkan(`${obat.nama_obat} masuk ke keranjang.`);
+    let pesan = `${obat.nama_obat} masuk ke keranjang.`;
+    if (obat.butuh_resep) pesan = `${obat.nama_obat} masuk ke keranjang. Obat keras perlu disetujui resepsionis.`;
+    tampilkan(pesan);
   };
   return (
     <Button size="sm" onClick={klik}>

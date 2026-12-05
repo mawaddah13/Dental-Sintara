@@ -35,7 +35,10 @@ export function tambahKeKeranjang(obat) {
   const keranjang = bacaKeranjang();
   const ada = keranjang.items.find((i) => i.fk_obat_id === obat.id);
   if (ada) {
-    ada.jumlah = Math.min(ada.jumlah + 1, obat.stok);
+    // obat dari resep tidak boleh melebihi jumlah resep dokter
+    let maks = obat.stok;
+    if (ada.maks_resep !== null && ada.maks_resep !== undefined) maks = Math.min(obat.stok, ada.maks_resep);
+    ada.jumlah = Math.min(ada.jumlah + 1, maks);
   } else {
     keranjang.items.push({
       fk_obat_id: obat.id,
@@ -85,9 +88,8 @@ export function tebusResep(kunjungan, items) {
       continue;
     }
     masuk.push(i.nama_obat);
-    let maksResep = null;
-    if (i.butuh_resep) maksResep = i.jumlah;
-    siap.push({ ...i, jumlah: Math.min(i.jumlah, i.stok), dari_resep: true, maks_resep: maksResep });
+    // semua obat dari resep dibatasi jumlah resep, supaya tetap tercatat sebagai obat resep
+    siap.push({ ...i, jumlah: Math.min(i.jumlah, i.stok), dari_resep: true, maks_resep: i.jumlah });
   }
   if (siap.length) tulisKeranjang({ fk_kunjungan_id: kunjungan.id, kode_kunjungan: kunjungan.kode_kunjungan, items: siap });
   return { masuk, habis };
