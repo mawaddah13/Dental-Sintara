@@ -3,6 +3,7 @@ import { DOMAIN_RESMI } from '@/lib/konstanta';
 
 export const KLINIK = {
   nama: 'Dental Sintara',
+  tagline: 'Klinik Gigi Terintegrasi',
   alamat: 'Jl. A. P. Pettarani No. 88, Makassar, Sulawesi Selatan',
   telepon: '(0411) 880 1234',
   whatsapp: '0812 3456 7890',
@@ -15,11 +16,12 @@ export const KLINIK = {
   ],
 };
 
-// kartu poli di landing page: dua kartu lebar, tiga biasa (gaya warnanya sama)
+// kartu poli di landing page, tampil 3 kartu per baris di layar lebar
 export const POLI = [
-  { nama: 'Estetika Gigi', ikon: 'sun', gaya: 'lebar', desc: 'Veneer dan in-office bleaching untuk memperbaiki warna serta bentuk gigi depan.' },
-  { nama: 'Bedah Mulut', ikon: 'scissors', gaya: 'lebar', desc: 'Odontektomi gigi bungsu impaksi dan bedah minor, cukup rawat jalan.' },
-  { nama: 'Gigi Umum', ikon: 'tooth', gaya: '', desc: 'Pemeriksaan rutin, scaling, dan pencabutan.' },
-  { nama: 'Konservasi Gigi', ikon: 'teeth', gaya: '', desc: 'Tambalan dan perawatan saluran akar untuk menyelamatkan gigi.' },
-  { nama: 'Ortodonti', ikon: 'teethOpen', gaya: '', desc: 'Pemasangan behel dan kontrol berkala.' },
+  { nama: 'Estetika Gigi', ikon: 'sun', desc: 'Veneer dan in-office bleaching untuk memperbaiki warna serta bentuk gigi depan.' },
+  { nama: 'Bedah Mulut', ikon: 'scissors', desc: 'Odontektomi gigi bungsu impaksi dan bedah minor, cukup rawat jalan.' },
+  { nama: 'Gigi Umum', ikon: 'tooth', desc: 'Pemeriksaan rutin, scaling, dan pencabutan.' },
+  { nama: 'Konservasi Gigi', ikon: 'teeth', desc: 'Tambalan dan perawatan saluran akar untuk menyelamatkan gigi.' },
+  { nama: 'Ortodonti', ikon: 'teethOpen', desc: 'Pemasangan behel dan kontrol berkala.' },
+  { nama: 'Kedokteran Gigi Anak', ikon: 'child', desc: 'Perawatan gigi susu, fluor, dan sealant dengan pendekatan ramah anak.' },
 ];

@@ -89,7 +89,7 @@ CREATE TABLE dokter (
   CONSTRAINT ck_dokter_pengalaman CHECK (tahun_pengalaman >= 0 AND tahun_pengalaman <= 60),
   CONSTRAINT uq_dokter_kode  UNIQUE (kode_dokter),
   CONSTRAINT ck_dokter_spesialisasi CHECK (spesialisasi IN
-    ('Gigi Umum', 'Konservasi Gigi', 'Ortodonti', 'Estetika Gigi', 'Bedah Mulut'))
+    ('Gigi Umum', 'Konservasi Gigi', 'Ortodonti', 'Estetika Gigi', 'Bedah Mulut', 'Kedokteran Gigi Anak'))
 );
 
 
@@ -106,7 +106,7 @@ CREATE TABLE layanan_gigi (
   CONSTRAINT uq_layanan_nama  UNIQUE (nama_layanan),
   CONSTRAINT ck_layanan_biaya CHECK (estimasi_biaya >= 0),
   CONSTRAINT ck_layanan_poli  CHECK (kategori_poli IN
-    ('Gigi Umum', 'Konservasi Gigi', 'Ortodonti', 'Estetika Gigi', 'Bedah Mulut'))
+    ('Gigi Umum', 'Konservasi Gigi', 'Ortodonti', 'Estetika Gigi', 'Bedah Mulut', 'Kedokteran Gigi Anak'))
 );
 
 

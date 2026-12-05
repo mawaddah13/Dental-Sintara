@@ -1,7 +1,5 @@
--- dental sintara: data awal (seed)
--- semua akun demo memakai password sintara123 (hash bcrypt, cost 10)
--- jalankan setelah schema.sql, pada database yang masih kosong
--- semua perintah dibungkus begin ... commit: kalau ada error, jalankan rollback; lalu ulangi
+-- data awal dental sintara, jalankan setelah schema.sql
+-- password semua akun: sintara123. kalau ada error, jalankan rollback; lalu ulangi
 
 BEGIN;
 
@@ -14,10 +12,11 @@ INSERT INTO users (nama_lengkap, email, password_hash, role) VALUES
   ('drg. Teguh Paniro, Sp.Ort', 'drg.teguh@dentalsintara.id', '$2a$10$1jC8g57E6xPZO6wAVBvQJ.YxuwYjp9GqeEIjOQyzlLI/9JINGiN8C', 'dokter'),
   ('drg. Aura Resky', 'drg.aura@dentalsintara.id', '$2a$10$1jC8g57E6xPZO6wAVBvQJ.YxuwYjp9GqeEIjOQyzlLI/9JINGiN8C', 'dokter'),
   ('drg. Aliyah Husna, Sp.BM', 'drg.aliyah@dentalsintara.id', '$2a$10$1jC8g57E6xPZO6wAVBvQJ.YxuwYjp9GqeEIjOQyzlLI/9JINGiN8C', 'dokter'),
-  ('drg. Elise Zakaria', 'drg.elise@dentalsintara.id', '$2a$10$1jC8g57E6xPZO6wAVBvQJ.YxuwYjp9GqeEIjOQyzlLI/9JINGiN8C', 'dokter'),
+  ('drg. Serena Grayon', 'drg.elise@dentalsintara.id', '$2a$10$1jC8g57E6xPZO6wAVBvQJ.YxuwYjp9GqeEIjOQyzlLI/9JINGiN8C', 'dokter'),
   ('drg. Rasya Mawar', 'drg.rasya@dentalsintara.id', '$2a$10$1jC8g57E6xPZO6wAVBvQJ.YxuwYjp9GqeEIjOQyzlLI/9JINGiN8C', 'dokter'),
   ('drg. Joenathan, Sp.KG', 'drg.joenathan@dentalsintara.id', '$2a$10$1jC8g57E6xPZO6wAVBvQJ.YxuwYjp9GqeEIjOQyzlLI/9JINGiN8C', 'dokter'),
   ('drg. Ludwig Elysium, Sp.Ort', 'drg.ludwig@dentalsintara.id', '$2a$10$1jC8g57E6xPZO6wAVBvQJ.YxuwYjp9GqeEIjOQyzlLI/9JINGiN8C', 'dokter'),
+  ('drg. Daia Grayon, Sp.KGA', 'drg.daia@dentalsintara.id', '$2a$10$1jC8g57E6xPZO6wAVBvQJ.YxuwYjp9GqeEIjOQyzlLI/9JINGiN8C', 'dokter'),
   ('Salwa Lahamuddin', 'salwalahamuddin@gmail.com', '$2a$10$1jC8g57E6xPZO6wAVBvQJ.YxuwYjp9GqeEIjOQyzlLI/9JINGiN8C', 'pasien'),
   ('Nita Anindya', 'nitaanindya@gmail.com', '$2a$10$1jC8g57E6xPZO6wAVBvQJ.YxuwYjp9GqeEIjOQyzlLI/9JINGiN8C', 'pasien'),
   ('Nur Aisyah AT', 'nuraisyahat@gmail.com', '$2a$10$1jC8g57E6xPZO6wAVBvQJ.YxuwYjp9GqeEIjOQyzlLI/9JINGiN8C', 'pasien'),
@@ -37,11 +36,12 @@ FROM (VALUES
   ('drg.elise@dentalsintara.id', 'DOK-DS-06', 'Gigi Umum', '081234560006'),
   ('drg.rasya@dentalsintara.id', 'DOK-DS-07', 'Gigi Umum', '081234560007'),
   ('drg.joenathan@dentalsintara.id', 'DOK-DS-08', 'Konservasi Gigi', '081234560008'),
-  ('drg.ludwig@dentalsintara.id', 'DOK-DS-09', 'Ortodonti', '081234560009')
+  ('drg.ludwig@dentalsintara.id', 'DOK-DS-09', 'Ortodonti', '081234560009'),
+  ('drg.daia@dentalsintara.id', 'DOK-DS-10', 'Kedokteran Gigi Anak', '081234560010')
 ) AS d(email, kode, spesialisasi, telp)
 JOIN users u ON u.email = d.email;
 
--- profil publik dokter (tampil di halaman profil dokter). keahlian & prestasi: satu poin per baris, baris baru ditulis lewat string e'...\n...'
+-- profil publik dokter. keahlian & prestasi: satu poin per baris (\n)
 UPDATE dokter d
 SET tahun_pengalaman = v.tahun, tentang = v.tentang, keahlian = v.keahlian, prestasi = v.prestasi
 FROM (VALUES
@@ -80,11 +80,15 @@ FROM (VALUES
   ('DOK-DS-09', 11,
    'Spesialis ortodonti yang menangani behel remaja dan dewasa, termasuk kasus gigi gingsul dan celah antargigi.',
    E'Behel cekat metal dan keramik\nKoreksi gigi gingsul\nPenutupan celah antargigi\nRetainer lepasan',
-   E'Menangani lebih dari 400 kasus ortodonti\nSertifikasi pelatihan behel keramik')
+   E'Menangani lebih dari 400 kasus ortodonti\nSertifikasi pelatihan behel keramik'),
+  ('DOK-DS-10', 7,
+   'Spesialis kedokteran gigi anak yang berfokus pada perawatan gigi susu, pencegahan karies dini, dan penanganan trauma gigi anak dengan pendekatan ramah anak.',
+   E'Perawatan saluran akar gigi susu (pulpektomi)\nPemasangan space maintainer anak\nTopikal aplikasi fluor & fissure sealant\nPenanganan anak dengan kecemasan berlebih ke dokter gigi',
+   E'Lulusan program spesialis kedokteran gigi anak\nPembicara seminar kesehatan gigi anak dan ibu hamil di Makassar')
 ) AS v(kode, tahun, tentang, keahlian, prestasi)
 WHERE d.kode_dokter = v.kode;
 
--- pasien (6 pemilik akun + 2 pasien walk-in tanpa akun + 1 anak yang didaftarkan lewat akun ibunya)
+-- pasien: 6 punya akun, 2 walk-in tanpa akun, 1 anak (alya) lewat akun salwa
 INSERT INTO pasien (fk_user_id, nik, nama_pasien, tgl_lahir, jenis_kelamin, no_telepon, alamat, riwayat_alergi) VALUES
   ((SELECT id FROM users WHERE email = 'salwalahamuddin@gmail.com'), '7371015203950001', 'Salwa Lahamuddin', '1995-03-12', 'P', '085211110001', 'Jl. Pettarani No. 21, Makassar', 'Amoxicillin (ruam kulit)'),
   ((SELECT id FROM users WHERE email = 'nitaanindya@gmail.com'), '7371014507990002', 'Nita Anindya', '1999-07-05', 'P', '085211110002', 'Jl. Hertasning Blok C2, Makassar', 'Tidak ada'),
@@ -96,16 +100,14 @@ INSERT INTO pasien (fk_user_id, nik, nama_pasien, tgl_lahir, jenis_kelamin, no_t
   (NULL, '7371010101850008', 'Pramoedya Resahara', '1985-01-01', 'P', '085211110008', 'Jl. Urip Sumoharjo No. 17, Makassar', 'Tidak ada'),
   (NULL, '7371014403200009', 'Alya Lahamuddin', '2020-03-04', 'P', '085211110001', 'Jl. Pettarani No. 21, Makassar', 'Tidak ada');
 
--- pasien yang ktp/kk-nya sudah dicocokkan admin saat kunjungan sebelumnya.
--- aisyah, gemini, asa, dan ayu sengaja dibiarkan belum verifikasi
+-- pasien yang sudah diverifikasi admin (aisyah, gemini, asa, ayu belum)
 UPDATE pasien
 SET status_verifikasi = 'TERVERIFIKASI',
   fk_diverifikasi_oleh = (SELECT id FROM users WHERE email = 'admin@dentalsintara.id'),
   diverifikasi_pada = NOW() - INTERVAL '14 days'
 WHERE nik IN ('7371015203950001', '7371014507990002', '7371012208880003', '7371010101850008', '7371014403200009');
 
--- katalog layanan gigi
--- layanan 'gigi umum' boleh dikerjakan semua dokter, layanan poli lain hanya oleh dokter dengan spesialisasi yang sama
+-- layanan gigi umum bisa dikerjakan semua dokter, lainnya sesuai spesialisasi
 INSERT INTO layanan_gigi (kode_layanan, nama_layanan, kategori_poli, deskripsi, estimasi_biaya) VALUES
   ('LYN-01', 'Konsultasi & Pemeriksaan Gigi', 'Gigi Umum', 'Pemeriksaan menyeluruh kondisi gigi dan gusi beserta rencana perawatan.', 100000),
   ('LYN-02', 'Scaling Karang Gigi', 'Gigi Umum', 'Pembersihan karang gigi dengan ultrasonic scaler dan polishing.', 250000),
@@ -118,42 +120,96 @@ INSERT INTO layanan_gigi (kode_layanan, nama_layanan, kategori_poli, deskripsi, 
   ('LYN-09', 'In-Office Bleaching', 'Estetika Gigi', 'Pemutihan gigi di klinik dengan bahan pemutih profesional.', 3000000),
   ('LYN-10', 'Odontektomi Gigi Bungsu', 'Bedah Mulut', 'Bedah pengangkatan gigi bungsu impaksi secara rawat jalan.', 2500000),
   ('LYN-11', 'Bedah Mulut Minor', 'Bedah Mulut', 'Tindakan bedah minor rawat jalan seperti eksisi dan alveolektomi.', 1200000),
-  ('LYN-12', 'Inlay / Onlay', 'Konservasi Gigi', 'Restorasi gigi belakang yang rusak besar dengan inlay atau onlay buatan laboratorium.', 2000000);
+  ('LYN-12', 'Inlay / Onlay', 'Konservasi Gigi', 'Restorasi gigi belakang yang rusak besar dengan inlay atau onlay buatan laboratorium.', 2000000),
+  ('LYN-13', 'Tambal Gigi Sementara', 'Gigi Umum', 'Penambalan sementara untuk meredakan nyeri sebelum perawatan lanjutan.', 150000),
+  ('LYN-14', 'Topikal Aplikasi Fluor (Anak)', 'Kedokteran Gigi Anak', 'Pelapisan fluor pada gigi anak untuk mencegah gigi berlubang.', 200000),
+  ('LYN-15', 'Mahkota Tiruan (Dental Crown)', 'Konservasi Gigi', 'Pembuatan selubung mahkota gigi porselen/zirkonia untuk gigi yang patah luas.', 3500000),
+  ('LYN-16', 'Retreatment Saluran Akar', 'Konservasi Gigi', 'Perawatan ulang saluran akar pada gigi yang pernah dirawat sebelumnya.', 2000000),
+  ('LYN-17', 'Clear Aligner (Behel Transparan)', 'Ortodonti', 'Perawatan merapikan gigi menggunakan aligner bening lepasan.', 12000000),
+  ('LYN-18', 'Pemasangan Retainer Gigi', 'Ortodonti', 'Pemasangan alat penahan posisi gigi setelah pelepasan kawat gigi.', 1200000),
+  ('LYN-19', 'Gingivoplasty (Contouring Gusi)', 'Estetika Gigi', 'Pembentukan ulang kontur gusi untuk memperbaiki senyum (gummy smile).', 1800000),
+  ('LYN-20', 'Insisi & Drainase Abses', 'Bedah Mulut', 'Tindakan bedah minor untuk mengeluarkan nanah akibat infeksi gigi akut.', 850000),
+  ('LYN-21', 'Fissure Sealant Gigi Anak', 'Kedokteran Gigi Anak', 'Pelapisan pelindung pada ceruk gigi geraham anak agar terhindar dari karies.', 250000),
+  ('LYN-22', 'Perawatan Saraf Gigi Susu (Pulpektomi)', 'Kedokteran Gigi Anak', 'Perawatan saluran akar khusus gigi susu agar gigi bertahan hingga waktunya tanggal.', 650000),
+  ('LYN-23', 'Space Maintainer Anak', 'Kedokteran Gigi Anak', 'Alat penahan ruang gigi pada anak setelah pencabutan gigi susu dini.', 1200000);
 
--- jadwal praktik: satu baris = satu sesi, kuota tetap 2 pasien per sesi
--- senin-jumat: 08-10, 10-12, 12-14, 14-16, 16-18, 18-19 | sabtu: 09-11, 11-13, 13-15, 15-17
+-- jadwal praktik: satu baris = satu sesi, kuota 2 pasien per sesi
+-- senin-jumat 08-10, 10-12, 12-14, 14-16, 16-18, 18-19 | sabtu 09-11, 11-13, 13-15, 15-17
 INSERT INTO jadwal_layanan (fk_dokter_id, hari_praktik, jam_mulai, jam_selesai, kuota_harian)
 SELECT d.id, j.hari, j.mulai::TIME, j.selesai::TIME, 2
 FROM (VALUES
-  ('DOK-DS-01', 'Senin', '08:00', '10:00'),
-  ('DOK-DS-01', 'Senin', '10:00', '12:00'),
-  ('DOK-DS-01', 'Rabu', '08:00', '10:00'),
-  ('DOK-DS-01', 'Jumat', '08:00', '10:00'),
-  ('DOK-DS-01', 'Sabtu', '09:00', '11:00'),
+  ('DOK-DS-01', 'Senin',  '08:00', '10:00'),
+  ('DOK-DS-01', 'Senin',  '10:00', '12:00'),
+  ('DOK-DS-01', 'Selasa', '08:00', '10:00'),
+  ('DOK-DS-01', 'Selasa', '10:00', '12:00'),
+  ('DOK-DS-01', 'Rabu',   '08:00', '10:00'),
+  ('DOK-DS-01', 'Jumat',  '08:00', '10:00'),
+  ('DOK-DS-01', 'Sabtu',  '09:00', '11:00'),
+  ('DOK-DS-01', 'Sabtu',  '11:00', '13:00'),
+
+  ('DOK-DS-02', 'Senin',  '12:00', '14:00'),
+  ('DOK-DS-02', 'Senin',  '14:00', '16:00'),
+  ('DOK-DS-02', 'Selasa', '12:00', '14:00'),
   ('DOK-DS-02', 'Selasa', '14:00', '16:00'),
-  ('DOK-DS-02', 'Kamis', '14:00', '16:00'),
-  ('DOK-DS-02', 'Jumat', '14:00', '16:00'),
-  ('DOK-DS-03', 'Senin', '16:00', '18:00'),
-  ('DOK-DS-03', 'Kamis', '16:00', '18:00'),
-  ('DOK-DS-03', 'Sabtu', '13:00', '15:00'),
+  ('DOK-DS-02', 'Kamis',  '12:00', '14:00'),
+  ('DOK-DS-02', 'Kamis',  '14:00', '16:00'),
+  ('DOK-DS-02', 'Jumat',  '14:00', '16:00'),
+
+  ('DOK-DS-03', 'Senin',  '16:00', '18:00'),
+  ('DOK-DS-03', 'Senin',  '18:00', '19:00'),
+  ('DOK-DS-03', 'Rabu',   '16:00', '18:00'),
+  ('DOK-DS-03', 'Kamis',  '16:00', '18:00'),
+  ('DOK-DS-03', 'Kamis',  '18:00', '19:00'),
+  ('DOK-DS-03', 'Sabtu',  '13:00', '15:00'),
+  ('DOK-DS-03', 'Sabtu',  '15:00', '17:00'),
+
+  ('DOK-DS-04', 'Selasa', '08:00', '10:00'),
   ('DOK-DS-04', 'Selasa', '10:00', '12:00'),
-  ('DOK-DS-04', 'Jumat', '16:00', '18:00'),
-  ('DOK-DS-05', 'Rabu', '14:00', '16:00'),
-  ('DOK-DS-05', 'Sabtu', '11:00', '13:00'),
+  ('DOK-DS-04', 'Kamis',  '10:00', '12:00'),
+  ('DOK-DS-04', 'Jumat',  '16:00', '18:00'),
+  ('DOK-DS-04', 'Jumat',  '18:00', '19:00'),
+  ('DOK-DS-04', 'Sabtu',  '09:00', '11:00'),
+
+  ('DOK-DS-05', 'Senin',  '10:00', '12:00'),
+  ('DOK-DS-05', 'Rabu',   '12:00', '14:00'),
+  ('DOK-DS-05', 'Rabu',   '14:00', '16:00'),
+  ('DOK-DS-05', 'Jumat',  '10:00', '12:00'),
+  ('DOK-DS-05', 'Sabtu',  '11:00', '13:00'),
+  ('DOK-DS-05', 'Sabtu',  '13:00', '15:00'),
+
   ('DOK-DS-06', 'Selasa', '08:00', '10:00'),
-  ('DOK-DS-06', 'Kamis', '08:00', '10:00'),
-  ('DOK-DS-06', 'Kamis', '18:00', '19:00'),
-  ('DOK-DS-06', 'Sabtu', '15:00', '17:00'),
-  ('DOK-DS-07', 'Senin', '12:00', '14:00'),
-  ('DOK-DS-07', 'Rabu', '10:00', '12:00'),
+  ('DOK-DS-06', 'Kamis',  '08:00', '10:00'),
+  ('DOK-DS-06', 'Kamis',  '16:00', '18:00'),
+  ('DOK-DS-06', 'Kamis',  '18:00', '19:00'),
+  ('DOK-DS-06', 'Sabtu',  '13:00', '15:00'),
+  ('DOK-DS-06', 'Sabtu',  '15:00', '17:00'),
+
+  ('DOK-DS-07', 'Senin',  '12:00', '14:00'),
+  ('DOK-DS-07', 'Rabu',   '08:00', '10:00'),
+  ('DOK-DS-07', 'Rabu',   '10:00', '12:00'),
+  ('DOK-DS-07', 'Jumat',  '12:00', '14:00'),
+  ('DOK-DS-07', 'Sabtu',  '09:00', '11:00'),
+
+  ('DOK-DS-08', 'Selasa', '14:00', '16:00'),
   ('DOK-DS-08', 'Selasa', '16:00', '18:00'),
-  ('DOK-DS-08', 'Kamis', '10:00', '12:00'),
-  ('DOK-DS-09', 'Rabu', '16:00', '18:00'),
-  ('DOK-DS-09', 'Jumat', '18:00', '19:00')
+  ('DOK-DS-08', 'Kamis',  '08:00', '10:00'),
+  ('DOK-DS-08', 'Kamis',  '10:00', '12:00'),
+  ('DOK-DS-08', 'Jumat',  '14:00', '16:00'),
+
+  ('DOK-DS-09', 'Rabu',   '16:00', '18:00'),
+  ('DOK-DS-09', 'Rabu',   '18:00', '19:00'),
+  ('DOK-DS-09', 'Jumat',  '16:00', '18:00'),
+  ('DOK-DS-09', 'Jumat',  '18:00', '19:00'),
+
+  ('DOK-DS-10', 'Senin',  '14:00', '16:00'),
+  ('DOK-DS-10', 'Rabu',   '14:00', '16:00'),
+  ('DOK-DS-10', 'Kamis',  '14:00', '16:00'),
+  ('DOK-DS-10', 'Sabtu',  '09:00', '11:00'),
+  ('DOK-DS-10', 'Sabtu',  '11:00', '13:00')
 ) AS j(kode, hari, mulai, selesai)
 JOIN dokter d ON d.kode_dokter = j.kode;
 
--- master obat & produk perawatan gigi
+-- obat & produk perawatan gigi
 INSERT INTO obat (kode_obat, nama_obat, kategori_obat, satuan, harga, stok, butuh_resep) VALUES
   ('OBT-001', 'Paracetamol 500 mg', 'Analgesik', 'Strip (10 tablet)', 12000, 80, FALSE),
   ('OBT-002', 'Ibuprofen 400 mg', 'Analgesik', 'Strip (10 tablet)', 18000, 60, FALSE),
@@ -168,20 +224,10 @@ INSERT INTO obat (kode_obat, nama_obat, kategori_obat, satuan, harga, stok, butu
   ('OBT-011', 'Benang Gigi (Dental Floss)', 'Perawatan Gigi', 'Pcs (50 m)', 28000, 25, FALSE),
   ('OBT-012', 'Gel Fluoride Topikal', 'Perawatan Gigi', 'Tube 56 g', 65000, 6, FALSE);
 
--- catatan tanggal:
--- date_part('isodow', current_date) = nomor hari ini (senin 1, selasa 2, ... minggu 7)
--- current_date - (nomor hari ini - 1) = hari senin pada minggu ini
--- contoh: hari ini jumat (5), maka senin = hari ini - 4 hari
--- minggu -2 = dua minggu lalu, -1 = minggu lalu, 1 = minggu depan
--- jadi tanggal kunjungan = senin minggu ini + (minggu x 7) + urutan hari (senin 0, selasa 1, dst)
--- dengan cara ini data selalu terlihat baru kapan pun seed dijalankan
---
--- catatan antrean:
--- nomor_antrean ditulis langsung (1 atau 2 per sesi). pending & batal tidak punya nomor antrean
--- hari_praktik, jam_mulai, jam_selesai disalin dari baris jadwal yang dipilih
--- kolom jam pada data di bawah = jam mulai sesi, dipakai untuk mencari baris jadwal yang tepat
+-- tanggal kunjungan = senin minggu ini + (minggu x 7) + urutan hari (senin 0 ... sabtu 5)
+-- minggu -1 = minggu lalu, 1 = minggu depan. pending & batal tidak punya nomor antrean
 
--- riwayat kunjungan 2 minggu terakhir (status awal 'diperiksa' supaya hasil pemeriksaan boleh diisi)
+-- riwayat 2 minggu terakhir (diisi 'diperiksa' dulu, nanti diubah jadi selesai)
 INSERT INTO kunjungan (kode_kunjungan, fk_pasien_id, fk_dokter_id, fk_jadwal_id, hari_praktik, jam_mulai, jam_selesai, tanggal_kunjungan, nomor_antrean, keluhan, status_kunjungan, jenis_kunjungan, fk_diproses_oleh, fk_didaftarkan_oleh)
 SELECT 'KNJ-' || TO_CHAR((CURRENT_DATE - (DATE_PART('isodow', CURRENT_DATE)::INT - 1)) + (v.minggu * 7) + h.urutan, 'YYYYMMDD') || '-' || v.no,
   p.id, d.id, j.id, j.hari_praktik, j.jam_mulai, j.jam_selesai,
@@ -240,7 +286,7 @@ JOIN dokter d ON d.kode_dokter = v.kode_dokter
 JOIN jadwal_layanan j ON j.fk_dokter_id = d.id AND j.hari_praktik = v.hari AND j.jam_mulai = v.jam::TIME
 JOIN users u ON u.email = 'resepsionis@dentalsintara.id';
 
--- riwayat anak (alya) yang didaftarkan salwa lewat akunnya, dua minggu lalu dengan drg. hanni
+-- riwayat alya yang didaftarkan salwa
 INSERT INTO kunjungan (kode_kunjungan, fk_pasien_id, fk_dokter_id, fk_jadwal_id, hari_praktik, jam_mulai, jam_selesai, tanggal_kunjungan, nomor_antrean, keluhan, status_kunjungan, jenis_kunjungan, fk_diproses_oleh, fk_didaftarkan_oleh)
 SELECT 'KNJ-' || TO_CHAR((CURRENT_DATE - (DATE_PART('isodow', CURRENT_DATE)::INT - 1)) - 14 + 2, 'YYYYMMDD') || '-050',
   p.id, d.id, j.id, j.hari_praktik, j.jam_mulai, j.jam_selesai,
@@ -253,8 +299,7 @@ WHERE p.nik = '7371014403200009'
   AND u.email = 'resepsionis@dentalsintara.id'
   AND ibu.email = 'salwalahamuddin@gmail.com';
 
--- hasil pemeriksaan untuk semua riwayat di atas (diagnosa, tindakan, dan resep berbeda tiap kunjungan)
--- fk_obat_id mengikuti urutan insert obat di atas (1 = paracetamol, 7 = chlorhexidine, dst)
+-- hasil pemeriksaan riwayat (fk_obat_id = urutan obat di atas)
 INSERT INTO pemeriksaan (fk_kunjungan_id, fk_layanan_id, nama_layanan, diagnosa, tindakan_detail, catatan_dokter, resep_json, waktu_periksa)
 SELECT k.id, l.id, l.nama_layanan, v.diagnosa, v.tindakan, v.catatan, v.resep::JSONB, k.tanggal_kunjungan + k.jam_mulai + INTERVAL '30 minutes'
 FROM kunjungan k
@@ -309,12 +354,11 @@ JOIN (VALUES
 JOIN layanan_gigi l ON l.kode_layanan = v.kode_layanan
 WHERE k.status_kunjungan = 'diperiksa' AND k.tanggal_kunjungan < CURRENT_DATE;
 
--- setelah pemeriksaan tersimpan, riwayat ditandai selesai (alur br-07)
+-- riwayat yang sudah diperiksa jadi selesai
 UPDATE kunjungan SET status_kunjungan = 'selesai'
 WHERE status_kunjungan = 'diperiksa' AND tanggal_kunjungan < CURRENT_DATE;
 
--- antrean hari ini, sesi pertama yang buka hari ini (2 pasien = kuota penuh)
--- kalau hari ini minggu (klinik tutup), tidak ada data yang masuk
+-- antrean hari ini di sesi pertama (hari minggu klinik tutup, jadi kosong)
 INSERT INTO kunjungan (kode_kunjungan, fk_pasien_id, fk_dokter_id, fk_jadwal_id, hari_praktik, jam_mulai, jam_selesai, tanggal_kunjungan, nomor_antrean, keluhan, status_kunjungan, jenis_kunjungan, fk_diproses_oleh, fk_didaftarkan_oleh)
 SELECT 'KNJ-' || TO_CHAR(CURRENT_DATE, 'YYYYMMDD') || '-' || v.no,
   p.id, j.fk_dokter_id, j.id, j.hari_praktik, j.jam_mulai, j.jam_selesai, CURRENT_DATE, v.nomor, v.keluhan, v.status, v.jenis, u.id, CASE WHEN v.jenis = 'booking' THEN p.fk_user_id END
@@ -331,7 +375,7 @@ CROSS JOIN (
   LIMIT 1
 ) AS j;
 
--- antrean hari ini, sesi kedua yang buka hari ini (offset 1 = lewati sesi pertama)
+-- antrean hari ini di sesi kedua
 INSERT INTO kunjungan (kode_kunjungan, fk_pasien_id, fk_dokter_id, fk_jadwal_id, hari_praktik, jam_mulai, jam_selesai, tanggal_kunjungan, nomor_antrean, keluhan, status_kunjungan, jenis_kunjungan, fk_diproses_oleh, fk_didaftarkan_oleh)
 SELECT 'KNJ-' || TO_CHAR(CURRENT_DATE, 'YYYYMMDD') || '-' || v.no,
   p.id, j.fk_dokter_id, j.id, j.hari_praktik, j.jam_mulai, j.jam_selesai, CURRENT_DATE, v.nomor, v.keluhan, v.status, v.jenis, u.id, CASE WHEN v.jenis = 'booking' THEN p.fk_user_id END
@@ -348,8 +392,7 @@ CROSS JOIN (
   LIMIT 1 OFFSET 1
 ) AS j;
 
--- booking minggu depan yang sudah disetujui (sudah punya nomor antrean)
--- sesi teguh senin 16.00 berisi 2 pasien, jadi tampil "kuota penuh" saat booking
+-- booking minggu depan yang sudah disetujui (teguh senin 16.00 penuh)
 INSERT INTO kunjungan (kode_kunjungan, fk_pasien_id, fk_dokter_id, fk_jadwal_id, hari_praktik, jam_mulai, jam_selesai, tanggal_kunjungan, nomor_antrean, keluhan, status_kunjungan, fk_diproses_oleh, fk_didaftarkan_oleh)
 SELECT 'KNJ-' || TO_CHAR((CURRENT_DATE - (DATE_PART('isodow', CURRENT_DATE)::INT - 1)) + (v.minggu * 7) + h.urutan, 'YYYYMMDD') || '-' || v.no,
   p.id, d.id, j.id, j.hari_praktik, j.jam_mulai, j.jam_selesai,
@@ -367,7 +410,7 @@ JOIN dokter d ON d.kode_dokter = v.kode_dokter
 JOIN jadwal_layanan j ON j.fk_dokter_id = d.id AND j.hari_praktik = v.hari AND j.jam_mulai = v.jam::TIME
 JOIN users u ON u.email = 'resepsionis@dentalsintara.id';
 
--- booking minggu depan yang masih pending (menunggu verifikasi resepsionis, belum ada nomor antrean)
+-- booking minggu depan yang masih pending
 INSERT INTO kunjungan (kode_kunjungan, fk_pasien_id, fk_dokter_id, fk_jadwal_id, hari_praktik, jam_mulai, jam_selesai, tanggal_kunjungan, keluhan, status_kunjungan, fk_didaftarkan_oleh)
 SELECT 'KNJ-' || TO_CHAR((CURRENT_DATE - (DATE_PART('isodow', CURRENT_DATE)::INT - 1)) + (v.minggu * 7) + h.urutan, 'YYYYMMDD') || '-' || v.no,
   p.id, d.id, j.id, j.hari_praktik, j.jam_mulai, j.jam_selesai, (CURRENT_DATE - (DATE_PART('isodow', CURRENT_DATE)::INT - 1)) + (v.minggu * 7) + h.urutan, v.keluhan, 'pending', p.fk_user_id
@@ -382,7 +425,7 @@ JOIN pasien p ON p.nik = v.nik
 JOIN dokter d ON d.kode_dokter = v.kode_dokter
 JOIN jadwal_layanan j ON j.fk_dokter_id = d.id AND j.hari_praktik = v.hari AND j.jam_mulai = v.jam::TIME;
 
--- satu booking minggu depan yang dibatalkan (alasan wajib diisi, tidak memakai kuota)
+-- booking minggu depan yang dibatalkan
 INSERT INTO kunjungan (kode_kunjungan, fk_pasien_id, fk_dokter_id, fk_jadwal_id, hari_praktik, jam_mulai, jam_selesai, tanggal_kunjungan, keluhan, status_kunjungan, alasan_batal, fk_diproses_oleh, fk_didaftarkan_oleh)
 SELECT 'KNJ-' || TO_CHAR((CURRENT_DATE - (DATE_PART('isodow', CURRENT_DATE)::INT - 1)) + 7 + 2, 'YYYYMMDD') || '-810',
   p.id, d.id, j.id, j.hari_praktik, j.jam_mulai, j.jam_selesai, (CURRENT_DATE - (DATE_PART('isodow', CURRENT_DATE)::INT - 1)) + 7 + 2,
@@ -393,7 +436,7 @@ WHERE p.nik = '7371011509010006'
   AND j.fk_dokter_id = d.id AND j.hari_praktik = 'Rabu' AND j.jam_mulai = '08:00'
   AND u.email = 'resepsionis@dentalsintara.id';
 
--- booking minggu depan untuk anak (alya) yang didaftarkan salwa, masih pending
+-- booking alya oleh salwa, masih pending
 INSERT INTO kunjungan (kode_kunjungan, fk_pasien_id, fk_dokter_id, fk_jadwal_id, hari_praktik, jam_mulai, jam_selesai, tanggal_kunjungan, keluhan, status_kunjungan, fk_didaftarkan_oleh)
 SELECT 'KNJ-' || TO_CHAR((CURRENT_DATE - (DATE_PART('isodow', CURRENT_DATE)::INT - 1)) + 7, 'YYYYMMDD') || '-811',
   p.id, d.id, j.id, j.hari_praktik, j.jam_mulai, j.jam_selesai, (CURRENT_DATE - (DATE_PART('isodow', CURRENT_DATE)::INT - 1)) + 7,
@@ -404,8 +447,45 @@ WHERE p.nik = '7371014403200009'
   AND j.fk_dokter_id = d.id AND j.hari_praktik = 'Senin' AND j.jam_mulai = '10:00'
   AND ibu.email = 'salwalahamuddin@gmail.com';
 
--- transaksi obat
--- yang 'selesai' sudah mengurangi stok pada data obat di atas, yang lain belum
+-- walk-in hari ini di sesi ketiga
+INSERT INTO kunjungan (kode_kunjungan, fk_pasien_id, fk_dokter_id, fk_jadwal_id, hari_praktik, jam_mulai, jam_selesai, tanggal_kunjungan, nomor_antrean, keluhan, status_kunjungan, jenis_kunjungan, fk_diproses_oleh)
+SELECT 'KNJ-' || TO_CHAR(CURRENT_DATE, 'YYYYMMDD') || '-921',
+  p.id, j.fk_dokter_id, j.id, j.hari_praktik, j.jam_mulai, j.jam_selesai, CURRENT_DATE, 1,
+  'Mahkota gigi depan atas patah seperempat setelah terpeleset di kamar mandi.', 'menunggu', 'walk-in', u.id
+FROM pasien p
+JOIN users u ON u.email = 'resepsionis@dentalsintara.id'
+CROSS JOIN (
+  SELECT * FROM jadwal_layanan
+  WHERE hari_praktik = (ARRAY['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'])[DATE_PART('isodow', CURRENT_DATE)::INT]
+  ORDER BY jam_mulai, id
+  LIMIT 1 OFFSET 2
+) AS j
+WHERE p.nik = '7371010101850008';
+
+-- skenario booking minggu depan: kuota penuh, sisa 1 slot, untuk diri sendiri & orang lain
+-- pendaftar = akun yang booking. kalau bukan pemilik nik, berarti mendaftarkan orang lain
+INSERT INTO kunjungan (kode_kunjungan, fk_pasien_id, fk_dokter_id, fk_jadwal_id, hari_praktik, jam_mulai, jam_selesai, tanggal_kunjungan, nomor_antrean, keluhan, status_kunjungan, alasan_batal, fk_diproses_oleh, fk_didaftarkan_oleh)
+SELECT 'KNJ-' || TO_CHAR((CURRENT_DATE - (DATE_PART('isodow', CURRENT_DATE)::INT - 1)) + 7 + h.urutan, 'YYYYMMDD') || '-' || v.no,
+  p.id, d.id, j.id, j.hari_praktik, j.jam_mulai, j.jam_selesai,
+  (CURRENT_DATE - (DATE_PART('isodow', CURRENT_DATE)::INT - 1)) + 7 + h.urutan, v.nomor, v.keluhan, v.status, v.alasan,
+  CASE WHEN v.status <> 'pending' THEN r.id END, pendaftar.id
+FROM (VALUES
+  ('812', '7371015203950001', 'DOK-DS-01', 'Selasa', '08:00', 1, 'Gigi geraham kanan bawah berlubang dan ngilu saat minum dingin.', 'terjadwal', NULL, 'salwalahamuddin@gmail.com'),
+  ('813', '7371014507990002', 'DOK-DS-01', 'Selasa', '08:00', 2, 'Pembersihan karang gigi rutin 6 bulan sekali.', 'terjadwal', NULL, 'nitaanindya@gmail.com'),
+  ('814', '7371014403200009', 'DOK-DS-07', 'Rabu', '10:00', 1, 'Gigi susu depan atas goyang dan sakit saat mengunyah.', 'terjadwal', NULL, 'salwalahamuddin@gmail.com'),
+  ('815', '7371010411900004', 'DOK-DS-03', 'Rabu', '16:00', 1, 'Kontrol kawat gigi bulanan dan ganti karet behel.', 'terjadwal', NULL, 'nuraisyahat@gmail.com'),
+  ('816', '7371015203950001', 'DOK-DS-04', 'Kamis', '10:00', NULL, 'Konsultasi pemutihan gigi (bleaching) sebelum acara wisuda.', 'pending', NULL, 'salwalahamuddin@gmail.com'),
+  ('817', '7371014507990002', 'DOK-DS-05', 'Jumat', '10:00', NULL, 'Gigi bungsu kiri bawah bengkak dan nyeri.', 'batal', 'Berhalangan hadir karena ada tugas mendadak ke luar kota.', 'nitaanindya@gmail.com'),
+  ('818', '7371012208880003', 'DOK-DS-06', 'Sabtu', '13:00', 1, 'Gigi berlubang besar sering berdenyut pada malam hari.', 'terjadwal', NULL, 'salwalahamuddin@gmail.com')
+) AS v(no, nik, kode_dokter, hari, jam, nomor, keluhan, status, alasan, email_pendaftar)
+JOIN (VALUES ('Senin', 0), ('Selasa', 1), ('Rabu', 2), ('Kamis', 3), ('Jumat', 4), ('Sabtu', 5)) AS h(hari, urutan) ON h.hari = v.hari
+JOIN pasien p ON p.nik = v.nik
+JOIN dokter d ON d.kode_dokter = v.kode_dokter
+JOIN jadwal_layanan j ON j.fk_dokter_id = d.id AND j.hari_praktik = v.hari AND j.jam_mulai = v.jam::TIME
+JOIN users pendaftar ON pendaftar.email = v.email_pendaftar
+JOIN users r ON r.email = 'resepsionis@dentalsintara.id';
+
+-- transaksi obat (yang selesai sudah mengurangi stok)
 INSERT INTO transaksi_obat (kode_transaksi, fk_pasien_id, total_harga, status_transaksi, fk_diproses_oleh, tanggal_transaksi)
 SELECT 'TRX-' || TO_CHAR(CURRENT_DATE - v.mundur, 'YYYYMMDD') || '-001',
   p.id, v.total, v.status, u.id, CURRENT_DATE - v.mundur + v.jam::TIME
@@ -417,13 +497,13 @@ FROM (VALUES
 JOIN pasien p ON p.nik = v.nik
 JOIN users u ON u.email = 'resepsionis@dentalsintara.id';
 
--- pesanan obat hari ini yang belum dikonfirmasi resepsionis (belum ada yang memproses)
+-- pesanan obat hari ini, belum dikonfirmasi
 INSERT INTO transaksi_obat (kode_transaksi, fk_pasien_id, total_harga, status_transaksi, tanggal_transaksi)
 SELECT 'TRX-' || TO_CHAR(CURRENT_DATE, 'YYYYMMDD') || '-001', p.id, 59000, 'menunggu_konfirmasi', CURRENT_DATE + TIME '08:15'
 FROM pasien p
 WHERE p.nik = '7371010411900004';
 
--- isi tiap transaksi (subtotal = jumlah x harga)
+-- isi tiap transaksi
 INSERT INTO detail_transaksi_obat (fk_transaksi_id, fk_obat_id, nama_obat, satuan, butuh_resep, jumlah, harga_satuan, subtotal)
 SELECT t.id, o.id, o.nama_obat, o.satuan, o.butuh_resep, v.jumlah, o.harga, o.harga * v.jumlah
 FROM (VALUES

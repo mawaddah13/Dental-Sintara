@@ -1,7 +1,7 @@
 // tampilan landing page
 import Form from 'next/form';
 import Link from 'next/link';
-import { FaTeeth, FaTeethOpen, FaTooth } from 'react-icons/fa';
+import { FaChild, FaTeeth, FaTeethOpen, FaTooth } from 'react-icons/fa';
 import { FiArrowUpRight, FiCheck, FiMail, FiMapPin, FiPhone, FiScissors, FiSearch, FiSun } from 'react-icons/fi';
 import { ClinicArt, ToothArt } from '@/components/Art';
 import DaftarDokter from '@/components/DaftarDokter';
@@ -10,7 +10,7 @@ import { HARI, SPESIALISASI } from '@/lib/konstanta';
 import { KLINIK, POLI } from '@/data/klinik';
 import { rupiah } from '@/lib/format';
 
-const IKON = { sun: FiSun, scissors: FiScissors, tooth: FaTooth, teeth: FaTeeth, teethOpen: FaTeethOpen };
+const IKON = { sun: FiSun, scissors: FiScissors, tooth: FaTooth, teeth: FaTeeth, teethOpen: FaTeethOpen, child: FaChild };
 
 function SectionHead({ title, sub, children }) {
   return (
@@ -24,12 +24,10 @@ function SectionHead({ title, sub, children }) {
   );
 }
 
-/** semua kartu poli bergaya sama, dua kartu pertama lebih lebar */
-function gayaPoli(gaya) {
-  let lebar = 'lg:col-span-2';
-  if (gaya === 'lebar') lebar = 'lg:col-span-3';
+/** semua kartu poli bergaya sama */
+function gayaPoli() {
   return {
-    kartu: cn('glass', lebar),
+    kartu: 'glass',
     ikon: 'bg-gradient-to-br from-white to-biru-muda text-biru',
     tautan: 'bg-navy text-white',
     pudar: 'text-teks-pudar',
@@ -39,7 +37,7 @@ function gayaPoli(gaya) {
 
 function KartuPoli({ poli, index, layanan }) {
   const Ikon = IKON[poli.ikon];
-  const g = gayaPoli(poli.gaya);
+  const g = gayaPoli();
   return (
     <article style={{ '--i': index }} className={cn('animate-stagger hover-lift flex min-h-[250px] flex-col gap-3.5 rounded-3xl p-6', g.kartu)}>
       <div className="flex items-center justify-between">
@@ -159,11 +157,11 @@ export default function HomeView({ isPasien, bookingHref, layanan, statistik, do
       <section id="layanan" className="mx-auto max-w-[1200px] scroll-mt-28 px-5 pt-24">
         <SectionHead
           title="Layanan perawatan gigi"
-          sub="Lima poli rawat jalan dalam satu klinik. Harga adalah estimasi awal; biaya akhir mengikuti tindakan yang dilakukan dokter."
+          sub="Enam poli rawat jalan dalam satu klinik. Harga adalah estimasi awal; biaya akhir mengikuti tindakan yang dilakukan dokter."
         >
           <Button href="/#dokter" variant="kaca">Lihat semua dokter</Button>
         </SectionHead>
-        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-6">
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {POLI.map((p, i) => (
             <KartuPoli key={p.nama} poli={p} index={i} layanan={layanan.filter((l) => l.kategori_poli === p.nama)} />
           ))}
@@ -176,7 +174,7 @@ export default function HomeView({ isPasien, bookingHref, layanan, statistik, do
           <div className="glass relative flex min-h-[380px] flex-col justify-between overflow-hidden rounded-[32px] p-7">
             <div className="glass-pekat relative z-10 max-w-[240px] rounded-[18px] p-4">
               <Badge titik={false}>Sejak {KLINIK.berdiri}</Badge>
-              <b className="mt-2 block text-[22px] leading-tight">Satu lokasi, lima poli</b>
+              <b className="mt-2 block text-[22px] leading-tight">Satu lokasi, enam poli</b>
               <p className="text-[13px] text-teks-pudar">Rawat jalan tanpa rujukan antarcabang.</p>
             </div>
             <ClinicArt className="absolute -right-8 -bottom-10 w-[78%]" />
