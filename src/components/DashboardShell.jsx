@@ -148,12 +148,14 @@ export default function DashboardShell({ role, nama, sub, badges = {}, children 
         </div>
       </div>
 
-      {laciBuka && <div className="animate-fade-in fixed inset-0 z-40 bg-navy/30 backdrop-blur-sm md:hidden" onClick={() => setLaciBuka(false)} />}
+      {laciBuka && <div className="animate-fade-in fixed inset-0 z-40 bg-navy/30 backdrop-blur-[2px] md:hidden" onClick={() => setLaciBuka(false)} />}
 
       <aside
         aria-label="Menu dashboard"
         className={cn(
           'glass-sidebar fixed top-3 bottom-3 left-3 z-50 flex w-[268px] flex-col rounded-[28px] px-3 py-4',
+          // di hp laci tetap kaca, tapi lebih pekat & blur lebih kuat supaya konten di belakang tidak membuat tulisan menu kabur
+          'max-md:overflow-y-auto max-md:bg-[linear-gradient(165deg,rgba(255,255,255,0.86),rgba(226,238,255,0.78))] max-md:backdrop-blur-2xl max-md:shadow-[0_24px_60px_-20px_rgba(11,42,91,0.55)]',
           'transition-[width,translate] duration-500 ease-halus',
           laciBuka && 'animate-slide-in-left translate-x-0',
           !laciBuka && '-translate-x-[115%] md:translate-x-0',
