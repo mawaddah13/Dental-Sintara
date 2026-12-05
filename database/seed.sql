@@ -12,7 +12,7 @@ INSERT INTO users (nama_lengkap, email, password_hash, role) VALUES
   ('drg. Teguh Paniro, Sp.Ort', 'drg.teguh@dentalsintara.id', '$2a$10$1jC8g57E6xPZO6wAVBvQJ.YxuwYjp9GqeEIjOQyzlLI/9JINGiN8C', 'dokter'),
   ('drg. Aura Resky', 'drg.aura@dentalsintara.id', '$2a$10$1jC8g57E6xPZO6wAVBvQJ.YxuwYjp9GqeEIjOQyzlLI/9JINGiN8C', 'dokter'),
   ('drg. Aliyah Husna, Sp.BM', 'drg.aliyah@dentalsintara.id', '$2a$10$1jC8g57E6xPZO6wAVBvQJ.YxuwYjp9GqeEIjOQyzlLI/9JINGiN8C', 'dokter'),
-  ('drg. Serena Grayon', 'drg.elise@dentalsintara.id', '$2a$10$1jC8g57E6xPZO6wAVBvQJ.YxuwYjp9GqeEIjOQyzlLI/9JINGiN8C', 'dokter'),
+  ('drg. Serena Grayon', 'drg.serena@dentalsintara.id', '$2a$10$1jC8g57E6xPZO6wAVBvQJ.YxuwYjp9GqeEIjOQyzlLI/9JINGiN8C', 'dokter'),
   ('drg. Rasya Mawar', 'drg.rasya@dentalsintara.id', '$2a$10$1jC8g57E6xPZO6wAVBvQJ.YxuwYjp9GqeEIjOQyzlLI/9JINGiN8C', 'dokter'),
   ('drg. Joenathan, Sp.KG', 'drg.joenathan@dentalsintara.id', '$2a$10$1jC8g57E6xPZO6wAVBvQJ.YxuwYjp9GqeEIjOQyzlLI/9JINGiN8C', 'dokter'),
   ('drg. Ludwig Elysium, Sp.Ort', 'drg.ludwig@dentalsintara.id', '$2a$10$1jC8g57E6xPZO6wAVBvQJ.YxuwYjp9GqeEIjOQyzlLI/9JINGiN8C', 'dokter'),
@@ -33,7 +33,7 @@ FROM (VALUES
   ('drg.teguh@dentalsintara.id', 'DOK-DS-03', 'Ortodonti', '081234560003'),
   ('drg.aura@dentalsintara.id', 'DOK-DS-04', 'Estetika Gigi', '081234560004'),
   ('drg.aliyah@dentalsintara.id', 'DOK-DS-05', 'Bedah Mulut', '081234560005'),
-  ('drg.elise@dentalsintara.id', 'DOK-DS-06', 'Gigi Umum', '081234560006'),
+  ('drg.serena@dentalsintara.id', 'DOK-DS-06', 'Gigi Umum', '081234560006'),
   ('drg.rasya@dentalsintara.id', 'DOK-DS-07', 'Gigi Umum', '081234560007'),
   ('drg.joenathan@dentalsintara.id', 'DOK-DS-08', 'Konservasi Gigi', '081234560008'),
   ('drg.ludwig@dentalsintara.id', 'DOK-DS-09', 'Ortodonti', '081234560009'),
@@ -499,23 +499,25 @@ JOIN users u ON u.email = 'resepsionis@dentalsintara.id';
 
 -- pesanan obat hari ini, belum dikonfirmasi
 INSERT INTO transaksi_obat (kode_transaksi, fk_pasien_id, total_harga, status_transaksi, tanggal_transaksi)
-SELECT 'TRX-' || TO_CHAR(CURRENT_DATE, 'YYYYMMDD') || '-001', p.id, 59000, 'menunggu_konfirmasi', CURRENT_DATE + TIME '08:15'
+SELECT 'TRX-' || TO_CHAR(CURRENT_DATE, 'YYYYMMDD') || '-001', p.id, 74000, 'menunggu_konfirmasi', CURRENT_DATE + TIME '08:15'
 FROM pasien p
 WHERE p.nik = '7371010411900004';
 
 -- isi tiap transaksi
--- obat wajib resep berasal dari resep dokter; pesanan yang belum dikonfirmasi menunggu keputusan resepsionis untuk obat pilihan sendiri
+-- semua pembelian di bawah adalah pilihan sendiri. obat bebas langsung disetujui,
+-- obat keras (butuh resep) pada pesanan yang belum dikonfirmasi menunggu keputusan resepsionis
 INSERT INTO detail_transaksi_obat (fk_transaksi_id, fk_obat_id, nama_obat, satuan, butuh_resep, jumlah, harga_satuan, subtotal, sumber, status_persetujuan)
 SELECT t.id, o.id, o.nama_obat, o.satuan, o.butuh_resep, v.jumlah, o.harga, o.harga * v.jumlah,
-  CASE WHEN o.butuh_resep THEN 'resep' ELSE 'mandiri' END,
-  CASE WHEN t.status_transaksi = 'menunggu_konfirmasi' AND NOT o.butuh_resep THEN 'menunggu' ELSE 'disetujui' END
+  'mandiri',
+  CASE WHEN t.status_transaksi = 'menunggu_konfirmasi' AND o.butuh_resep THEN 'menunggu' ELSE 'disetujui' END
 FROM (VALUES
   ('7371014507990002', 'OBT-007', 1),
   ('7371014507990002', 'OBT-009', 1),
   ('7371015203950001', 'OBT-011', 2),
   ('7371016702870005', 'OBT-007', 1),
   ('7371010411900004', 'OBT-001', 2),
-  ('7371010411900004', 'OBT-010', 1)
+  ('7371010411900004', 'OBT-010', 1),
+  ('7371010411900004', 'OBT-003', 1)
 ) AS v(nik, kode_obat, jumlah)
 JOIN pasien p ON p.nik = v.nik
 JOIN transaksi_obat t ON t.fk_pasien_id = p.id

@@ -234,10 +234,13 @@ CREATE TABLE transaksi_obat (
   status_transaksi   VARCHAR(25)   NOT NULL DEFAULT 'menunggu_konfirmasi',
   fk_diproses_oleh   INTEGER       REFERENCES users(id) ON DELETE SET NULL,
   tanggal_transaksi  TIMESTAMPTZ   NOT NULL DEFAULT NOW(),
+  -- alasan pesanan dibatalkan, tampil di riwayat pembelian pasien
+  alasan_batal       TEXT,
   CONSTRAINT uq_transaksi_kode   UNIQUE (kode_transaksi),
   CONSTRAINT ck_transaksi_total  CHECK (total_harga >= 0),
   CONSTRAINT ck_transaksi_status CHECK (status_transaksi IN
-    ('menunggu_konfirmasi', 'siap_diambil', 'selesai', 'batal'))
+    ('menunggu_konfirmasi', 'siap_diambil', 'selesai', 'batal')),
+  CONSTRAINT ck_transaksi_alasan_batal CHECK (status_transaksi <> 'batal' OR alasan_batal <> '')
 );
 
 CREATE TABLE detail_transaksi_obat (
@@ -251,15 +254,20 @@ CREATE TABLE detail_transaksi_obat (
   jumlah           INTEGER       NOT NULL,
   harga_satuan     NUMERIC(12,2) NOT NULL,
   subtotal         NUMERIC(12,2) NOT NULL,
-  -- sumber: 'resep' = dari resep dokter (otomatis disetujui), 'mandiri' = pilihan pasien sendiri (diputuskan resepsionis)
+  -- sumber: 'resep' = dari resep dokter, 'mandiri' = pilihan pasien sendiri
+  -- obat resep & obat bebas langsung disetujui. obat keras yang dibeli mandiri menunggu keputusan resepsionis
   sumber               VARCHAR(10)  NOT NULL DEFAULT 'mandiri',
-  status_persetujuan   VARCHAR(10)  NOT NULL DEFAULT 'disetujui',
+  status_persetujuan   VARCHAR(10)  NOT NULL DEFAULT 'menunggu',
+  alasan_tolak         TEXT,
   CONSTRAINT uq_detail_transaksi_obat UNIQUE (fk_transaksi_id, fk_obat_id),
   CONSTRAINT ck_detail_jumlah   CHECK (jumlah > 0),
   CONSTRAINT ck_detail_harga    CHECK (harga_satuan >= 0),
   CONSTRAINT ck_detail_subtotal CHECK (subtotal = jumlah * harga_satuan),
   CONSTRAINT ck_detail_sumber   CHECK (sumber IN ('resep', 'mandiri')),
-  CONSTRAINT ck_detail_setuju   CHECK (status_persetujuan IN ('menunggu', 'disetujui', 'ditolak'))
+  CONSTRAINT ck_detail_setuju   CHECK (status_persetujuan IN ('menunggu', 'disetujui', 'ditolak')),
+  -- obat dari resep dokter wajib disetujui, obat yang ditolak wajib punya alasan
+  CONSTRAINT ck_detail_resep_setuju CHECK (sumber <> 'resep' OR status_persetujuan = 'disetujui'),
+  CONSTRAINT ck_detail_alasan_tolak CHECK (status_persetujuan <> 'ditolak' OR alasan_tolak <> '')
 );
 
 -- indeks untuk pencarian & laporan
