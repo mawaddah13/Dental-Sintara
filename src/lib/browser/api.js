@@ -43,8 +43,8 @@ export const apiTransaksi = {
       items: keranjang.items.map((i) => ({ fk_obat_id: i.fk_obat_id, jumlah: i.jumlah })),
     });
   },
-  ubahStatus: (id, status) => panggil(`/api/transaksi-obat/${id}`, 'PATCH', { status }),
-  putuskanItem: (id, detailId, keputusan) => panggil(`/api/transaksi-obat/${id}/item/${detailId}`, 'PATCH', { keputusan }),
+  ubahStatus: (id, status, alasan = '') => panggil(`/api/transaksi-obat/${id}`, 'PATCH', { status, alasan }),
+  putuskanItem: (id, detailId, keputusan, alasan = '') => panggil(`/api/transaksi-obat/${id}/item/${detailId}`, 'PATCH', { keputusan, alasan }),
 };
 
 /** sesi jadwal + sisa kuota untuk dokter & tanggal yang dipilih (form booking) */

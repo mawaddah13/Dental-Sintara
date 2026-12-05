@@ -233,6 +233,9 @@ export const ATURAN = {
   alasanBatal: {
     alasan: { label: 'Alasan pembatalan', wajib: true, min: 5, maks: 500 },
   },
+  alasanTolak: {
+    alasan: { label: 'Alasan penolakan', wajib: true, min: 5, maks: 500 },
+  },
   pemeriksaan: {
     fk_layanan_id: { label: 'Layanan', wajib: true },
     diagnosa: { label: 'Diagnosa', wajib: true, min: 3, maks: 2000 },
