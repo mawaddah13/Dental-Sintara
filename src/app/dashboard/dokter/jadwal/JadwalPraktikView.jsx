@@ -5,6 +5,17 @@ import DataTable from '@/components/DataTable';
 import { Card, KuotaText, PageHeader, StatusAktif } from '@/components/ui';
 import { jam, tanggal } from '@/lib/format';
 
+/** jadwal yang diliburkan admin hanya tutup pada satu tanggal, lalu aktif kembali pekan berikutnya */
+function StatusJadwalDokter({ j }) {
+  if (j.status_jadwal === 'aktif') return <StatusAktif aktif />;
+  return (
+    <span className="grid justify-items-start gap-1">
+      <StatusAktif aktif={false} labelNonaktif="Libur" />
+      {j.nonaktif_tanggal && <small className="text-[11px] text-teks-pudar">Libur {tanggal(j.nonaktif_tanggal)}, aktif kembali minggu depan</small>}
+    </span>
+  );
+}
+
 export default function JadwalPraktikView({ jadwal }) {
   return (
     <>
@@ -28,7 +39,7 @@ export default function JadwalPraktikView({ jadwal }) {
               kuota: `${j.kuota_harian} pasien`,
               tgl: tanggal(j.tanggal_terdekat),
               sisa: <KuotaText sisa={j.sisa_kuota} kuota={j.kuota_harian} />,
-              status: <StatusAktif aktif={j.status_jadwal === 'aktif'} />,
+              status: <StatusJadwalDokter j={j} />,
             },
           }))}
         />

@@ -2,7 +2,7 @@
 import { cloneElement, isValidElement } from 'react';
 import Link from 'next/link';
 import { FiAlertCircle, FiArrowUpRight } from 'react-icons/fi';
-import { STATUS_KUNJUNGAN, STATUS_TRANSAKSI, STATUS_VERIFIKASI, STOK_MENIPIS } from '@/lib/konstanta';
+import { STATUS_KUNJUNGAN, STATUS_TRANSAKSI, STOK_MENIPIS } from '@/lib/konstanta';
 import { adaAlergi, inisial } from '@/lib/format';
 
 /** menggabungkan kelas css, nilai kosong / false diabaikan */
@@ -102,17 +102,6 @@ export function StatusTransaksi({ status }) {
   let s = STATUS_TRANSAKSI[status];
   if (!s) s = { label: status, warna: 'abu' };
   return <Badge warna={s.warna}>{s.label}</Badge>;
-}
-
-/** badge verifikasi identitas pasien (ktp/kk) */
-export function StatusVerifikasi({ status, className }) {
-  let info = STATUS_VERIFIKASI.BELUM_VERIFIKASI;
-  if (status === 'TERVERIFIKASI') info = STATUS_VERIFIKASI.TERVERIFIKASI;
-  return (
-    <Badge warna={info.warna} className={className}>
-      {info.label}
-    </Badge>
-  );
 }
 
 export function StatusAktif({ aktif, labelAktif = 'Aktif', labelNonaktif = 'Nonaktif' }) {

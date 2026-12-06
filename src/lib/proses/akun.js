@@ -1,19 +1,21 @@
 // aturan bisnis akun: daftar pasien, login, profil, akun dokter & akun internal
 import bcrypt from 'bcryptjs';
 import { satu, transaksiDb } from '../db';
-import { DOMAIN_RESMI, KUNJUNGAN_AKTIF, SPESIALISASI, TRANSAKSI_AKTIF } from '../konstanta';
+import { DOMAIN_RESMI, KUNJUNGAN_AKTIF, TRANSAKSI_AKTIF } from '../konstanta';
+import { adaFile, hapusFotoDokter, simpanFotoDokter } from './foto';
+import { wajibPoliAktif } from './master';
 import { halamanAwal } from '../token';
 import {
   ErrorAplikasi,
   PESAN_USIA_AKUN,
+  PESAN_USIA_PASIEN,
   USIA_MIN_AKUN,
+  USIA_MIN_PASIEN,
   booleanBawaan,
-  nilaiBoolean,
   opsiTeks,
   wajibBulat,
   wajibDataPasien,
   wajibEmail,
-  wajibNik,
   wajibPassword,
   wajibPilihan,
   wajibTelepon,
@@ -70,13 +72,10 @@ export async function masuk(b) {
 export async function simpanProfilPasien(userId, b) {
   const p = wajibDataPasien(b, { fieldNama: 'nama_pasien', usiaMin: USIA_MIN_AKUN, pesanUsia: PESAN_USIA_AKUN });
   await transaksiDb(async (c) => {
-    const { rows } = await c.query(`SELECT id, nik, nama_pasien, status_verifikasi FROM pasien WHERE fk_user_id = $1 FOR UPDATE`, [userId]);
+    const { rows } = await c.query(`SELECT id FROM pasien WHERE fk_user_id = $1 FOR UPDATE`, [userId]);
     if (rows.length === 0) throw new ErrorAplikasi('Profil pasien tidak ditemukan.', 404);
     const lama = rows[0];
-    // nik & nama yang sudah diverifikasi admin hanya boleh diubah oleh admin
-    if (lama.status_verifikasi === 'TERVERIFIKASI' && (lama.nik.trim() !== p.nik || lama.nama_pasien !== p.nama)) {
-      throw new ErrorAplikasi('NIK dan nama sudah diverifikasi dengan KTP. Hubungi admin klinik bila perlu perbaikan.');
-    }
+    await cekNikKembar(c, p.nik, lama.id);
     await c.query(
       `UPDATE pasien SET nama_pasien = $2, nik = $3, tgl_lahir = $4, jenis_kelamin = $5, no_telepon = $6, alamat = $7, riwayat_alergi = $8
         WHERE id = $1`,
@@ -87,40 +86,46 @@ export async function simpanProfilPasien(userId, b) {
   return { message: 'Data pribadi berhasil disimpan.' };
 }
 
-/** admin menandai identitas pasien sudah dicocokkan dengan ktp/kk fisik */
-export async function verifikasiPasien(adminId, id) {
-  await transaksiDb(async (c) => {
-    const { rows } = await c.query(`SELECT nama_pasien, status_verifikasi FROM pasien WHERE id = $1 FOR UPDATE`, [id]);
-    if (rows.length === 0) throw new ErrorAplikasi('Pasien tidak ditemukan.', 404);
-    if (rows[0].status_verifikasi === 'TERVERIFIKASI') throw new ErrorAplikasi('Pasien ini sudah terverifikasi.');
-    await c.query(
-      `UPDATE pasien SET status_verifikasi = 'TERVERIFIKASI', fk_diverifikasi_oleh = $2, diverifikasi_pada = NOW() WHERE id = $1`,
-      [id, adminId],
-    );
-  });
-  return { message: 'Identitas pasien terverifikasi.' };
+/** nik tidak boleh sama dengan pasien lain (pesan menyebut pemilik nik agar mudah ditelusuri) */
+async function cekNikKembar(c, nik, idPasien) {
+  const { rows } = await c.query(`SELECT nama_pasien, no_rekam_medis FROM pasien WHERE nik = $1 AND id <> $2`, [nik, idPasien]);
+  if (rows.length) throw new ErrorAplikasi(`NIK ${nik} sudah dipakai pasien lain (${rows[0].nama_pasien}, ${rows[0].no_rekam_medis}).`);
 }
 
 /**
- * admin memperbaiki nik / nama pasien (misalnya salah ketik saat daftar online).
- * pasien yang sudah terverifikasi wajib dikonfirmasi ulang dengan ktp sebelum diubah.
+ * simpan biodata satu baris pasien (dipakai resepsionis & admin).
+ * pemilik akun minimal 17 tahun, pasien tanpa akun minimal 1 tahun.
+ * yang berubah hanya tabel pasien; nama akun ikut disamakan supaya nama yang tampil konsisten
  */
-export async function ubahIdentitasPasien(id, b) {
-  const nama = wajibTeks(b.nama_pasien, 'Nama pasien', { min: 3, maks: 120 });
-  const nik = wajibNik(b.nik);
-  await transaksiDb(async (c) => {
-    const { rows } = await c.query(`SELECT id, fk_user_id, status_verifikasi FROM pasien WHERE id = $1 FOR UPDATE`, [id]);
+async function simpanBiodata(c, pasien, b) {
+  let usiaMin = USIA_MIN_PASIEN;
+  let pesanUsia = PESAN_USIA_PASIEN;
+  if (pasien.fk_user_id) {
+    usiaMin = USIA_MIN_AKUN;
+    pesanUsia = 'Pasien pemilik akun minimal berusia 17 tahun.';
+  }
+  const p = wajibDataPasien(b, { fieldNama: 'nama_pasien', usiaMin, pesanUsia });
+  await cekNikKembar(c, p.nik, pasien.id);
+  await c.query(
+    `UPDATE pasien SET nama_pasien = $2, nik = $3, tgl_lahir = $4, jenis_kelamin = $5, no_telepon = $6, alamat = $7, riwayat_alergi = $8
+      WHERE id = $1`,
+    [pasien.id, p.nama, p.nik, p.tglLahir, p.jk, p.telp, p.alamat, p.alergi],
+  );
+  if (pasien.fk_user_id) await c.query(`UPDATE users SET nama_lengkap = $2 WHERE id = $1`, [pasien.fk_user_id, p.nama]);
+  return p;
+}
+
+/**
+ * resepsionis memperbaiki biodata pasien setelah mencocokkan ktp/kk di meja depan.
+ * email & password akun tidak bisa diubah dari sini (itu wewenang admin), rekam medis tidak disentuh
+ */
+export async function ubahBiodataPasien(id, b) {
+  const p = await transaksiDb(async (c) => {
+    const { rows } = await c.query(`SELECT id, fk_user_id FROM pasien WHERE id = $1 FOR UPDATE`, [id]);
     if (rows.length === 0) throw new ErrorAplikasi('Pasien tidak ditemukan.', 404);
-    const p = rows[0];
-    if (p.status_verifikasi === 'TERVERIFIKASI' && !nilaiBoolean(b.konfirmasi)) {
-      throw new ErrorAplikasi('Pasien sudah terverifikasi. Centang konfirmasi bahwa perubahan sudah dicocokkan ulang dengan KTP/KK.');
-    }
-    const { rows: kembar } = await c.query(`SELECT nama_pasien FROM pasien WHERE nik = $1 AND id <> $2`, [nik, id]);
-    if (kembar.length) throw new ErrorAplikasi(`NIK ${nik} sudah dipakai pasien lain (${kembar[0].nama_pasien}).`);
-    await c.query(`UPDATE pasien SET nama_pasien = $2, nik = $3 WHERE id = $1`, [id, nama, nik]);
-    if (p.fk_user_id) await c.query(`UPDATE users SET nama_lengkap = $2 WHERE id = $1`, [p.fk_user_id, nama]);
+    return simpanBiodata(c, rows[0], b);
   });
-  return { message: 'Data identitas pasien diperbarui.' };
+  return { message: `Biodata ${p.nama} diperbarui.` };
 }
 
 /** jumlah kunjungan / pesanan obat yang belum selesai milik akun (pasien atau dokter) */
@@ -155,57 +160,93 @@ function profilDokter(b) {
   };
 }
 
-/** admin mendaftarkan dokter (users + dokter dalam satu transaksi, langsung aktif) */
+/**
+ * admin mendaftarkan dokter (users + dokter dalam satu transaksi, langsung aktif).
+ * foto opsional: file disimpan dulu, lalu dihapus lagi bila penyimpanan data gagal supaya tidak ada file yatim
+ */
 export async function buatDokter(b) {
   const email = wajibEmail(b.email);
   if (!email.endsWith(DOMAIN_RESMI)) throw new ErrorAplikasi(`Email dokter wajib menggunakan domain ${DOMAIN_RESMI}.`);
   const nama = wajibTeks(b.nama_lengkap, 'Nama lengkap', { min: 3, maks: 120 });
   const hash = await bcrypt.hash(wajibPassword(b.password), PUTARAN_HASH);
   const kode = wajibTeks(b.kode_dokter, 'Kode dokter', { maks: 20 }).toUpperCase();
-  const spesialisasi = wajibPilihan(b.spesialisasi, 'Spesialisasi', SPESIALISASI);
   const telp = wajibTelepon(b.no_telepon);
   const profil = profilDokter(b);
 
-  const dokter = await transaksiDb(async (c) => {
-    const { rows: ur } = await c.query(
-      `INSERT INTO users (nama_lengkap, email, password_hash, role, status_akun) VALUES ($1, $2, $3, 'dokter', 'active') RETURNING id`,
-      [nama, email, hash],
-    );
-    const { rows } = await c.query(
-      `INSERT INTO dokter (fk_user_id, kode_dokter, nama_dokter, spesialisasi, no_telepon, tahun_pengalaman, tentang, keahlian, prestasi)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-       RETURNING id, nama_dokter`,
-      [ur[0].id, kode, nama, spesialisasi, telp, profil.tahun, profil.tentang, profil.keahlian, profil.prestasi],
-    );
-    return rows[0];
-  });
-  return { message: `Akun ${dokter.nama_dokter} berhasil dibuat dan siap login.` };
+  let foto = null;
+  if (adaFile(b.foto)) foto = await simpanFotoDokter(b.foto);
+  try {
+    const dokter = await transaksiDb(async (c) => {
+      const poliId = await wajibPoliAktif(c, b.fk_poli_id, null);
+      const { rows: ur } = await c.query(
+        `INSERT INTO users (nama_lengkap, email, password_hash, role, status_akun) VALUES ($1, $2, $3, 'dokter', 'active') RETURNING id`,
+        [nama, email, hash],
+      );
+      const { rows } = await c.query(
+        `INSERT INTO dokter (fk_user_id, kode_dokter, nama_dokter, fk_poli_id, no_telepon, foto, tahun_pengalaman, tentang, keahlian, prestasi)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         RETURNING id, nama_dokter`,
+        [ur[0].id, kode, nama, poliId, telp, foto, profil.tahun, profil.tentang, profil.keahlian, profil.prestasi],
+      );
+      return rows[0];
+    });
+    return { message: `Akun ${dokter.nama_dokter} berhasil dibuat dan siap login.` };
+  } catch (err) {
+    await hapusFotoDokter(foto);
+    throw err;
+  }
 }
 
-/** ubah profil dokter, sekaligus reset password bila diisi */
+/**
+ * ubah profil dokter, sekaligus reset password bila diisi.
+ * foto baru disimpan lebih dulu; foto lama baru dihapus setelah data baru berhasil tersimpan.
+ * bila penyimpanan gagal, yang dihapus justru foto baru sehingga foto lama tetap utuh
+ */
 export async function ubahDokter(dokterId, b) {
   const nama = wajibTeks(b.nama_lengkap, 'Nama lengkap', { min: 3, maks: 120 });
-  const spesialisasi = wajibPilihan(b.spesialisasi, 'Spesialisasi', SPESIALISASI);
+  let email = null;
+  if (b.email !== undefined) email = wajibEmail(b.email);
   const telp = wajibTelepon(b.no_telepon);
   const terimaPasien = booleanBawaan(b.status_aktif);
+  const hapusFoto = booleanBawaan(b.hapus_foto, false);
   const profil = profilDokter(b);
   let hash = null;
   if (b.password) hash = await bcrypt.hash(wajibPassword(b.password), PUTARAN_HASH);
 
-  await transaksiDb(async (c) => {
-    const { rows } = await c.query(`SELECT fk_user_id, status_aktif FROM dokter WHERE id = $1 FOR UPDATE`, [dokterId]);
-    if (rows.length === 0) throw new ErrorAplikasi('Dokter tidak ditemukan.', 404);
-    const userId = rows[0].fk_user_id;
-    if (rows[0].status_aktif && !terimaPasien) tolakBilaAdaProses(await hitungProsesAktif(c, userId), 'menghentikan penerimaan pasien');
-    await c.query(
-      `UPDATE dokter SET nama_dokter = $2, spesialisasi = $3, no_telepon = $4, status_aktif = $5,
-              tahun_pengalaman = $6, tentang = $7, keahlian = $8, prestasi = $9
-        WHERE id = $1`,
-      [dokterId, nama, spesialisasi, telp, terimaPasien, profil.tahun, profil.tentang, profil.keahlian, profil.prestasi],
-    );
-    await c.query(`UPDATE users SET nama_lengkap = $2 WHERE id = $1`, [userId, nama]);
-    if (hash) await c.query(`UPDATE users SET password_hash = $2 WHERE id = $1`, [userId, hash]);
-  });
+  let fotoBaru = null;
+  if (adaFile(b.foto)) fotoBaru = await simpanFotoDokter(b.foto);
+  let fotoLama = null;
+  try {
+    await transaksiDb(async (c) => {
+      const { rows } = await c.query(`SELECT fk_user_id, fk_poli_id, status_aktif, foto FROM dokter WHERE id = $1 FOR UPDATE`, [dokterId]);
+      if (rows.length === 0) throw new ErrorAplikasi('Dokter tidak ditemukan.', 404);
+      const userId = rows[0].fk_user_id;
+      fotoLama = rows[0].foto;
+      const poliId = await wajibPoliAktif(c, b.fk_poli_id, rows[0].fk_poli_id);
+      if (rows[0].status_aktif && !terimaPasien) tolakBilaAdaProses(await hitungProsesAktif(c, userId), 'menghentikan penerimaan pasien');
+      let foto = fotoLama;
+      if (hapusFoto) foto = null;
+      if (fotoBaru) foto = fotoBaru;
+      await c.query(
+        `UPDATE dokter SET nama_dokter = $2, fk_poli_id = $3, no_telepon = $4, status_aktif = $5,
+                tahun_pengalaman = $6, tentang = $7, keahlian = $8, prestasi = $9, foto = $10
+          WHERE id = $1`,
+        [dokterId, nama, poliId, telp, terimaPasien, profil.tahun, profil.tentang, profil.keahlian, profil.prestasi, foto],
+      );
+      await c.query(`UPDATE users SET nama_lengkap = $2 WHERE id = $1`, [userId, nama]);
+      if (email) {
+        cekDomainEmail(email, 'dokter');
+        await cekEmailKembar(c, email, userId);
+        await c.query(`UPDATE users SET email = $2 WHERE id = $1`, [userId, email]);
+      }
+      if (hash) await c.query(`UPDATE users SET password_hash = $2 WHERE id = $1`, [userId, hash]);
+    });
+  } catch (err) {
+    await hapusFotoDokter(fotoBaru);
+    throw err;
+  }
+  // data baru sudah tersimpan, baru foto lama boleh dibuang
+  if ((fotoBaru || hapusFoto) && fotoLama) await hapusFotoDokter(fotoLama);
   if (hash) return { message: 'Profil dokter & password diperbarui.' };
   return { message: 'Profil dokter diperbarui.' };
 }
@@ -221,17 +262,53 @@ export async function buatAkunInternal(b) {
   return { message: `Akun ${role} ${nama} berhasil dibuat.` };
 }
 
-/** ubah nama & reset password (opsional) akun mana pun oleh admin */
-export async function ubahAkun(id, b) {
+const ROLE_INTERNAL = ['admin', 'resepsionis'];
+
+/** akun klinik wajib email resmi, akun pasien wajib email pribadi */
+function cekDomainEmail(email, role) {
+  if (role === 'pasien' && email.endsWith(DOMAIN_RESMI)) throw new ErrorAplikasi(`Email ${DOMAIN_RESMI} khusus akun internal klinik. Gunakan email pribadi pasien.`);
+  if (role !== 'pasien' && !email.endsWith(DOMAIN_RESMI)) throw new ErrorAplikasi(`Email akun klinik wajib menggunakan domain ${DOMAIN_RESMI}.`);
+}
+
+async function cekEmailKembar(c, email, userId) {
+  const { rows } = await c.query(`SELECT nama_lengkap FROM users WHERE email = $1 AND id <> $2`, [email, userId]);
+  if (rows.length) throw new ErrorAplikasi(`Email ${email} sudah dipakai akun lain (${rows[0].nama_lengkap}).`);
+}
+
+/**
+ * admin mengubah akun mana pun: nama, email, password (opsional), role (khusus admin <-> resepsionis),
+ * dan biodata lengkap bila akun pasien. jalur ini juga dipakai saat pasien lupa password / ganti email,
+ * yang diteruskan resepsionis ke admin. field yang tidak dikirim dibiarkan tetap
+ */
+export async function ubahAkun(adminId, id, b) {
   const nama = wajibTeks(b.nama_lengkap, 'Nama lengkap', { min: 3, maks: 120 });
+  let email = null;
+  if (b.email !== undefined) email = wajibEmail(b.email);
   let hash = null;
   if (b.password) hash = await bcrypt.hash(wajibPassword(b.password), PUTARAN_HASH);
   await transaksiDb(async (c) => {
-    const { rows } = await c.query(`SELECT role FROM users WHERE id = $1 FOR UPDATE`, [id]);
+    const { rows } = await c.query(`SELECT id, role FROM users WHERE id = $1 FOR UPDATE`, [id]);
     if (rows.length === 0) throw new ErrorAplikasi('Pengguna tidak ditemukan.', 404);
-    await c.query(`UPDATE users SET nama_lengkap = $2 WHERE id = $1`, [id, nama]);
-    if (rows[0].role === 'dokter') await c.query(`UPDATE dokter SET nama_dokter = $2 WHERE fk_user_id = $1`, [id, nama]);
-    if (rows[0].role === 'pasien') await c.query(`UPDATE pasien SET nama_pasien = $2 WHERE fk_user_id = $1`, [id, nama]);
+    const lama = rows[0];
+    let role = lama.role;
+    if (b.role !== undefined && b.role !== '' && b.role !== lama.role) {
+      if (!ROLE_INTERNAL.includes(lama.role)) throw new ErrorAplikasi('Role akun pasien dan dokter tidak dapat diubah.');
+      role = wajibPilihan(b.role, 'Role', ROLE_INTERNAL);
+      if (id === adminId) throw new ErrorAplikasi('Anda tidak dapat mengubah role akun Anda sendiri.');
+    }
+    if (email) {
+      cekDomainEmail(email, role);
+      await cekEmailKembar(c, email, id);
+      await c.query(`UPDATE users SET email = $2 WHERE id = $1`, [id, email]);
+    }
+    await c.query(`UPDATE users SET nama_lengkap = $2, role = $3 WHERE id = $1`, [id, nama, role]);
+    if (role === 'dokter') await c.query(`UPDATE dokter SET nama_dokter = $2 WHERE fk_user_id = $1`, [id, nama]);
+    if (role === 'pasien') {
+      const { rows: pr } = await c.query(`SELECT id, fk_user_id FROM pasien WHERE fk_user_id = $1 FOR UPDATE`, [id]);
+      // biodata lengkap hanya disimpan bila form mengirimnya (nik ikut terisi), selain itu cukup nama
+      if (pr.length && b.nik !== undefined) await simpanBiodata(c, pr[0], { ...b, nama_pasien: nama });
+      if (pr.length && b.nik === undefined) await c.query(`UPDATE pasien SET nama_pasien = $2 WHERE id = $1`, [pr[0].id, nama]);
+    }
     if (hash) await c.query(`UPDATE users SET password_hash = $2 WHERE id = $1`, [id, hash]);
   });
   if (hash) return { message: 'Data pengguna & password diperbarui.' };

@@ -3,22 +3,16 @@
 // all = teks pilihan kosong (mis. semua status). isi false bila tidak perlu pilihan kosong.
 import Form from 'next/form';
 import { FiFilter, FiRotateCcw } from 'react-icons/fi';
+import Pilihan from './Pilihan';
 import { Button, cn } from './ui';
 
 function KontrolFilter({ field, nilai }) {
   if (field.type === 'select') {
     let teksKosong = 'Semua';
     if (field.all) teksKosong = field.all;
-    return (
-      <select name={field.name} defaultValue={nilai} className="input">
-        {field.all !== false && <option value="">{teksKosong}</option>}
-        {field.options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    );
+    let opsi = field.options;
+    if (field.all !== false) opsi = [{ value: '', label: teksKosong }, ...field.options];
+    return <Pilihan name={field.name} defaultValue={nilai} options={opsi} aria-label={field.label} />;
   }
   let tipe = 'search';
   if (field.type === 'date') tipe = 'date';

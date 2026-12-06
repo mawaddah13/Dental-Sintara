@@ -1,10 +1,21 @@
 'use server';
 
-// server action admin: akun & dokter, verifikasi pasien, jadwal, layanan, obat
+// server action admin: akun & dokter, poli, jadwal, layanan, obat
 import { formKeObjek, jalankanAksi } from '@/lib/respon';
 import { wajibRole } from '@/lib/sesi';
-import { buatAkunInternal, buatDokter, hapusAkun, ubahAkun, ubahDokter, ubahIdentitasPasien, ubahStatusAkun, verifikasiPasien } from '@/lib/proses/akun';
-import { hapusJadwal, hapusLayanan, hapusObat, simpanJadwal, simpanLayanan, simpanObat } from '@/lib/proses/master';
+import { buatAkunInternal, buatDokter, hapusAkun, ubahAkun, ubahDokter, ubahStatusAkun } from '@/lib/proses/akun';
+import {
+  hapusJadwal,
+  hapusLayanan,
+  hapusObat,
+  hapusPoli,
+  simpanJadwal,
+  simpanLayanan,
+  simpanObat,
+  tambahPoli,
+  ubahPoli,
+  ubahStatusPoli,
+} from '@/lib/proses/master';
 
 function idDariForm(formData) {
   const id = formData.get('id');
@@ -12,11 +23,12 @@ function idDariForm(formData) {
   return null;
 }
 
-/** tambah dokter (tanpa id) atau ubah profil dokter + reset password opsional (dengan id) */
+/** tambah dokter (tanpa id) atau ubah profil dokter + reset password & ganti foto opsional (dengan id) */
 export async function simpanDokterAction(formData) {
   return jalankanAksi(async () => {
     await wajibRole('admin');
-    const data = formKeObjek(formData, ['status_aktif']);
+    // field foto tetap berupa file, diperiksa & disimpan oleh lib/proses/foto.js
+    const data = formKeObjek(formData, ['status_aktif', 'hapus_foto']);
     const id = idDariForm(formData);
     if (id) return ubahDokter(id, data);
     return buatDokter(data);
@@ -30,11 +42,11 @@ export async function buatAkunInternalAction(formData) {
   });
 }
 
-/** ubah nama + reset password opsional */
+/** ubah akun penuh: nama, email, role staf, password opsional, dan biodata bila akun pasien */
 export async function ubahAkunAction(formData) {
   return jalankanAksi(async () => {
-    await wajibRole('admin');
-    return ubahAkun(idDariForm(formData), formKeObjek(formData));
+    const sesi = await wajibRole('admin');
+    return ubahAkun(sesi.uid, idDariForm(formData), formKeObjek(formData));
   });
 }
 
@@ -49,6 +61,31 @@ export async function hapusAkunAction(id) {
   return jalankanAksi(async () => {
     const sesi = await wajibRole('admin');
     return hapusAkun(sesi.uid, Number(id));
+  });
+}
+
+/** tambah poli (wajib beserta layanan pertama) atau ubah poli (dengan id) */
+export async function simpanPoliAction(formData) {
+  return jalankanAksi(async () => {
+    await wajibRole('admin');
+    const data = formKeObjek(formData, ['is_active']);
+    const id = idDariForm(formData);
+    if (id) return ubahPoli(id, data);
+    return tambahPoli(data);
+  });
+}
+
+export async function ubahStatusPoliAction(id, aktif) {
+  return jalankanAksi(async () => {
+    await wajibRole('admin');
+    return ubahStatusPoli(Number(id), Boolean(aktif));
+  });
+}
+
+export async function hapusPoliAction(id) {
+  return jalankanAksi(async () => {
+    await wajibRole('admin');
+    return hapusPoli(Number(id));
   });
 }
 
@@ -91,20 +128,5 @@ export async function hapusObatAction(id) {
   return jalankanAksi(async () => {
     await wajibRole('admin');
     return hapusObat(Number(id));
-  });
-}
-/* verifikasi identitas pasien */
-
-export async function verifikasiPasienAction(id) {
-  return jalankanAksi(async () => {
-    const sesi = await wajibRole('admin');
-    return verifikasiPasien(sesi.uid, Number(id));
-  });
-}
-
-export async function ubahIdentitasPasienAction(formData) {
-  return jalankanAksi(async () => {
-    await wajibRole('admin');
-    return ubahIdentitasPasien(idDariForm(formData), formKeObjek(formData, ['konfirmasi']));
   });
 }

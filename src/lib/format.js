@@ -34,6 +34,20 @@ export function tanggalHari(nilai) {
   return `${hariDari(nilai)}, ${tanggal(nilai, true)}`;
 }
 
+/** contoh: 2026-12-07 -> senin, 7 des 2026 (bulan disingkat) */
+export function tanggalHariSingkat(nilai) {
+  if (!nilai) return '-';
+  return `${hariDari(nilai)}, ${tanggal(nilai)}`;
+}
+
+const ANGKA_KATA = ['nol', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas', 'dua belas'];
+
+/** angka kecil ditulis dengan kata (6 -> enam), di atas dua belas tetap angka */
+export function angkaKata(n) {
+  if (Number.isInteger(n) && n >= 0 && n < ANGKA_KATA.length) return ANGKA_KATA[n];
+  return String(n);
+}
+
 /** '08:00:00' -> '08.00' */
 export function jam(nilai) {
   if (!nilai) return '-';

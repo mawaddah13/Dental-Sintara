@@ -2,7 +2,31 @@
 
 export const DOMAIN_RESMI = '@dentalsintara.id';
 
-export const SPESIALISASI = ['Gigi Umum', 'Konservasi Gigi', 'Ortodonti', 'Estetika Gigi', 'Bedah Mulut', 'Kedokteran Gigi Anak'];
+// daftar poli & spesialisasi dokter diambil dari tabel poli (dikelola admin), bukan ditulis di sini.
+// poli gigi umum istimewa: layanannya boleh dikerjakan semua dokter, jadi namanya dikunci
+export const POLI_UMUM = 'Gigi Umum';
+
+// ikon kartu poli di landing page. nilainya sama dengan ck_poli_ikon di database/schema.sql
+export const IKON_POLI = [
+  { value: 'tooth', label: 'Gigi' },
+  { value: 'teeth', label: 'Deretan gigi' },
+  { value: 'teethOpen', label: 'Gigi & kawat' },
+  { value: 'sun', label: 'Kilau (estetika)' },
+  { value: 'scissors', label: 'Gunting (bedah)' },
+  { value: 'child', label: 'Anak' },
+  { value: 'smile', label: 'Senyum' },
+  { value: 'shield', label: 'Perisai (pencegahan)' },
+];
+
+// ukuran & format foto dokter yang boleh diunggah admin
+export const FOTO_MAKS_MB = 5;
+export const FOTO_FORMAT = ['JPG', 'JPEG', 'PNG', 'WEBP'];
+
+// pilihan jenis kelamin pada form pasien
+export const OPSI_JK = [
+  { value: 'L', label: 'Laki-laki' },
+  { value: 'P', label: 'Perempuan' },
+];
 
 export const HARI = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
@@ -26,19 +50,13 @@ export function labelSesi(sesi) {
 }
 
 // catatan di bawah kolom nik pada form yang diisi pasien
-export const CATATAN_NIK = 'Pastikan 16 digit NIK sesuai KTP/KK. Untuk pasien baru, harap membawa KTP/KK saat kunjungan pertama untuk verifikasi.';
-
-// status verifikasi identitas pasien
-export const STATUS_VERIFIKASI = {
-  BELUM_VERIFIKASI: { label: 'Belum Verifikasi', warna: 'kuning' },
-  TERVERIFIKASI: { label: 'Terverifikasi', warna: 'hijau' },
-};
+export const CATATAN_NIK = 'Pastikan 16 digit NIK sesuai KTP/KK. Bawa KTP/KK saat berkunjung untuk dicocokkan resepsionis.';
 
 // catatan kedatangan pada tiket booking & detail janji temu
 export const CATATAN_KEDATANGAN = [
   'Harap hadir di klinik di dalam rentang jam sesi yang dipilih (maksimal 1 jam sebelum sesi berakhir).',
   'Tunjukkan Kode Kunjungan ini di meja resepsionis untuk registrasi ulang.',
-  'Pasien wajib membawa identitas diri untuk verifikasi data: KTP asli (untuk pasien usia 17 tahun ke atas) atau fotokopi Kartu Keluarga (KK) / KIA (untuk pasien anak di bawah 17 tahun).',
+  'Pasien wajib membawa identitas diri untuk dicocokkan resepsionis: KTP asli (untuk pasien usia 17 tahun ke atas) atau fotokopi Kartu Keluarga (KK) / KIA (untuk pasien anak di bawah 17 tahun).',
 ];
 
 /**
@@ -47,7 +65,7 @@ export const CATATAN_KEDATANGAN = [
  * contoh: ortodonti = layanan umum + pasang/kontrol behel.
  */
 export function layananDiizinkan(spesialisasiDokter, kategoriLayanan) {
-  return kategoriLayanan === 'Gigi Umum' || kategoriLayanan === spesialisasiDokter;
+  return kategoriLayanan === POLI_UMUM || kategoriLayanan === spesialisasiDokter;
 }
 
 export const KATEGORI_OBAT = ['Analgesik', 'Antibiotik', 'Antiseptik Mulut', 'Perawatan Gigi'];

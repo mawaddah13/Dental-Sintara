@@ -3,19 +3,21 @@
 // tampilan manajemen pengguna & dokter
 import { useState } from 'react';
 import { FaUserMd } from 'react-icons/fa';
-import { FiUserPlus } from 'react-icons/fi';
+import { FiInfo, FiUserPlus } from 'react-icons/fi';
 import { buatAkunInternalAction, hapusAkunAction, simpanDokterAction, ubahAkunAction, ubahStatusAkunAction } from '@/app/action/admin';
 import { FormModal, TombolAksi, TombolHapus, TombolUbah } from '@/components/Actions';
 import DataTable from '@/components/DataTable';
 import FilterBar from '@/components/FilterBar';
+import ModalBiodataPasien from '@/components/ModalBiodataPasien';
 import { Badge, Button, Card, CardHead, PageHeader, StatusAktif, Tooltip } from '@/components/ui';
-import { DOMAIN_RESMI, SPESIALISASI } from '@/lib/konstanta';
+import { DOMAIN_RESMI, OPSI_JK } from '@/lib/konstanta';
+import { PESAN_USIA_AKUN, USIA_MIN_AKUN } from '@/lib/validasi';
 import { ROLE_LABEL, URUTAN } from '@/data/navigasi';
 import { tanggal } from '@/lib/format';
 
-const OPSI_SPESIALISASI = SPESIALISASI.map((s) => ({ value: s, label: s }));
 const CEK_NAMA = { wajib: true, min: 3, maks: 120 };
 const CEK_EMAIL_RESMI = { wajib: true, jenis: 'email', domain: 'resmi' };
+const CEK_EMAIL_UMUM = { wajib: true, jenis: 'email', domain: 'umum', maks: 150 };
 const CEK_PASSWORD_BARU = { wajib: true, min: 8, maks: 72 };
 const CEK_PASSWORD_OPSIONAL = { min: 8, maks: 72 };
 
@@ -27,15 +29,23 @@ const FIELD_PROFIL_DOKTER = [
   { name: 'prestasi', label: 'Prestasi & sertifikasi (satu per baris)', type: 'textarea', span: true, cek: { maks: 2000 } },
 ];
 
-const FIELD_DOKTER_BARU = [
-  { name: 'nama_lengkap', label: 'Nama lengkap & gelar', span: true, placeholder: 'drg. Nama Lengkap, Sp.KG', cek: CEK_NAMA },
-  { name: 'email', label: 'Email resmi', type: 'email', placeholder: `drg.nama${DOMAIN_RESMI}`, hint: `Harus berakhiran ${DOMAIN_RESMI}`, cek: CEK_EMAIL_RESMI },
-  { name: 'password', label: 'Password awal', type: 'password', cek: CEK_PASSWORD_BARU },
-  { name: 'kode_dokter', label: 'Kode dokter', cek: { wajib: true, maks: 20 } },
-  { name: 'spesialisasi', label: 'Spesialisasi', type: 'select', options: OPSI_SPESIALISASI, cek: { wajib: true } },
-  { name: 'no_telepon', label: 'Nomor telepon', type: 'tel', cek: { wajib: true, jenis: 'telepon' } },
-  ...FIELD_PROFIL_DOKTER,
-];
+/** pilihan poli untuk dokter: poli aktif, ditambah poli lama dokter bila poli itu sudah dinonaktifkan */
+function opsiPoli(poli = [], poliLamaId) {
+  return poli.filter((p) => p.is_active || p.id === poliLamaId).map((p) => ({ value: String(p.id), label: p.nama_poli }));
+}
+
+function fieldDokterBaru(poli) {
+  return [
+    { name: 'foto', label: 'Foto dokter (opsional)', type: 'foto', span: true },
+    { name: 'nama_lengkap', label: 'Nama lengkap & gelar', span: true, placeholder: 'drg. Nama Lengkap, Sp.KG', cek: CEK_NAMA },
+    { name: 'email', label: 'Email resmi', type: 'email', placeholder: `drg.nama${DOMAIN_RESMI}`, hint: `Harus berakhiran ${DOMAIN_RESMI}`, cek: CEK_EMAIL_RESMI },
+    { name: 'password', label: 'Password awal', type: 'password', cek: CEK_PASSWORD_BARU },
+    { name: 'kode_dokter', label: 'Kode dokter', cek: { wajib: true, maks: 20 } },
+    { name: 'fk_poli_id', label: 'Poli / spesialisasi', type: 'select', options: opsiPoli(poli, null), placeholder: 'Pilih poli', cek: { wajib: true } },
+    { name: 'no_telepon', label: 'Nomor telepon', type: 'tel', cek: { wajib: true, jenis: 'telepon' } },
+    ...FIELD_PROFIL_DOKTER,
+  ];
+}
 
 const FIELD_AKUN_INTERNAL = [
   { name: 'nama_lengkap', label: 'Nama lengkap', span: true, cek: CEK_NAMA },
@@ -54,18 +64,57 @@ const FIELD_AKUN_INTERNAL = [
   { name: 'password', label: 'Password awal', type: 'password', span: true, cek: CEK_PASSWORD_BARU },
 ];
 
-const FIELD_UBAH_DOKTER = [
-  { name: 'nama_lengkap', label: 'Nama lengkap & gelar', span: true, cek: CEK_NAMA },
-  { name: 'spesialisasi', label: 'Spesialisasi', type: 'select', options: OPSI_SPESIALISASI, cek: { wajib: true } },
-  { name: 'no_telepon', label: 'Nomor telepon', cek: { wajib: true, jenis: 'telepon' } },
-  ...FIELD_PROFIL_DOKTER,
-  { name: 'password', label: 'Password baru (opsional)', type: 'password', span: true, cek: CEK_PASSWORD_OPSIONAL },
-  { name: 'status_aktif', label: 'Menerima pasien (tampil di jadwal publik)', type: 'checkbox', span: true },
+function fieldUbahDokter(poli, poliLamaId) {
+  return [
+    { name: 'foto', label: 'Foto dokter', type: 'foto', span: true },
+    { name: 'nama_lengkap', label: 'Nama lengkap & gelar', span: true, cek: CEK_NAMA },
+    { name: 'email', label: 'Email resmi (untuk login)', type: 'email', hint: `Harus berakhiran ${DOMAIN_RESMI}`, cek: CEK_EMAIL_RESMI },
+    { name: 'no_telepon', label: 'Nomor telepon', cek: { wajib: true, jenis: 'telepon' } },
+    { name: 'fk_poli_id', label: 'Poli / spesialisasi', type: 'select', options: opsiPoli(poli, poliLamaId), placeholder: 'Pilih poli', cek: { wajib: true } },
+    ...FIELD_PROFIL_DOKTER,
+    FIELD_PASSWORD_OPSIONAL,
+    { name: 'status_aktif', label: 'Menerima pasien (tampil di jadwal publik)', type: 'checkbox', span: true },
+  ];
+}
+
+const OPSI_ROLE_INTERNAL = [
+  { value: 'resepsionis', label: 'Resepsionis' },
+  { value: 'admin', label: 'Admin' },
 ];
 
-const FIELD_UBAH_AKUN = [
-  { name: 'nama_lengkap', label: 'Nama lengkap', span: true, cek: CEK_NAMA },
-  { name: 'password', label: 'Password baru (opsional)', type: 'password', span: true, cek: CEK_PASSWORD_OPSIONAL },
+const FIELD_PASSWORD_OPSIONAL = {
+  name: 'password',
+  label: 'Password baru (opsional)',
+  type: 'password',
+  span: true,
+  hint: 'Kosongkan bila tidak diganti. Isi untuk mereset password yang lupa.',
+  cek: CEK_PASSWORD_OPSIONAL,
+};
+
+/** akun resepsionis / admin. role akun sendiri tidak ditampilkan supaya admin tidak mencabut aksesnya sendiri */
+function fieldUbahInternal(diriSendiri) {
+  const field = [
+    { name: 'nama_lengkap', label: 'Nama lengkap', span: true, cek: CEK_NAMA },
+    { name: 'email', label: 'Email resmi (untuk login)', type: 'email', span: diriSendiri, hint: `Harus berakhiran ${DOMAIN_RESMI}`, cek: CEK_EMAIL_RESMI },
+  ];
+  if (!diriSendiri) field.push({ name: 'role', label: 'Role', type: 'select', options: OPSI_ROLE_INTERNAL, cek: { wajib: true } });
+  field.push(FIELD_PASSWORD_OPSIONAL);
+  return field;
+}
+
+// akun pasien: data akun (email & password) sekaligus biodata pasien
+const FIELD_UBAH_PASIEN = [
+  { name: 'judul_akun', label: 'Akun login', type: 'judul' },
+  { name: 'nama_lengkap', label: 'Nama lengkap (sesuai KTP)', span: true, cek: CEK_NAMA },
+  { name: 'email', label: 'Email (untuk login)', type: 'email', span: true, hint: `Email pribadi, bukan ${DOMAIN_RESMI}.`, cek: CEK_EMAIL_UMUM },
+  FIELD_PASSWORD_OPSIONAL,
+  { name: 'judul_biodata', label: 'Biodata pasien', hint: 'Sama dengan yang bisa diperbaiki resepsionis di meja depan.', type: 'judul' },
+  { name: 'nik', label: 'NIK', hint: '16 digit, tidak boleh sama dengan pasien lain.', cek: { wajib: true, jenis: 'nik' } },
+  { name: 'tgl_lahir', label: 'Tanggal lahir', type: 'date', cek: { wajib: true, jenis: 'tanggal-lahir', usiaMin: USIA_MIN_AKUN, pesanUsia: PESAN_USIA_AKUN } },
+  { name: 'jenis_kelamin', label: 'Jenis kelamin', type: 'select', options: OPSI_JK, placeholder: 'Pilih jenis kelamin', cek: { wajib: true } },
+  { name: 'no_telepon', label: 'Nomor telepon', type: 'tel', cek: { wajib: true, jenis: 'telepon' } },
+  { name: 'alamat', label: 'Alamat', type: 'textarea', span: true, cek: { wajib: true, min: 5, maks: 500 } },
+  { name: 'riwayat_alergi', label: 'Riwayat alergi obat', type: 'textarea', span: true, hint: 'Tulis "Tidak ada" bila tidak punya alergi obat.', cek: { maks: 500, jenis: 'alergi' } },
 ];
 
 /** alasan tombol nonaktifkan tidak bisa dipakai (null bila bisa) */
@@ -142,7 +191,7 @@ function DetailAkun({ u }) {
   return '–';
 }
 
-function ModalUbah({ data, adminId, onClose }) {
+function ModalUbah({ data, adminId, poli = [], onClose }) {
   if (!data) return null;
   const tombolStatus = <TombolStatus u={data} adminId={adminId} onSelesai={onClose} />;
 
@@ -156,8 +205,10 @@ function ModalUbah({ data, adminId, onClose }) {
         action={simpanDokterAction}
         hidden={{ id: data.fk_dokter_id }}
         initial={{
+          foto: data.foto,
           nama_lengkap: data.nama_lengkap,
-          spesialisasi: data.spesialisasi,
+          email: data.email,
+          fk_poli_id: String(data.fk_poli_id),
           no_telepon: data.telp_dokter,
           status_aktif: data.status_aktif,
           tahun_pengalaman: data.tahun_pengalaman,
@@ -165,7 +216,33 @@ function ModalUbah({ data, adminId, onClose }) {
           keahlian: data.keahlian,
           prestasi: data.prestasi,
         }}
-        fields={FIELD_UBAH_DOKTER}
+        fields={fieldUbahDokter(poli, data.fk_poli_id)}
+        footerKiri={tombolStatus}
+      />
+    );
+  }
+  if (data.role === 'pasien') {
+    let alergi = 'Tidak ada';
+    if (data.riwayat_alergi) alergi = data.riwayat_alergi;
+    return (
+      <FormModal
+        open
+        onClose={onClose}
+        title="Ubah akun pasien"
+        subtitle={`${data.no_rekam_medis}. Termasuk ganti email dan reset password yang diteruskan resepsionis.`}
+        action={ubahAkunAction}
+        hidden={{ id: data.id }}
+        initial={{
+          nama_lengkap: data.nama_lengkap,
+          email: data.email,
+          nik: data.nik,
+          tgl_lahir: data.tgl_lahir,
+          jenis_kelamin: data.jenis_kelamin,
+          no_telepon: data.telp_pasien,
+          alamat: data.alamat,
+          riwayat_alergi: alergi,
+        }}
+        fields={FIELD_UBAH_PASIEN}
         footerKiri={tombolStatus}
       />
     );
@@ -174,19 +251,34 @@ function ModalUbah({ data, adminId, onClose }) {
     <FormModal
       open
       onClose={onClose}
-      title="Ubah pengguna"
+      title="Ubah akun klinik"
       subtitle={data.email}
       action={ubahAkunAction}
       hidden={{ id: data.id }}
-      initial={{ nama_lengkap: data.nama_lengkap }}
-      fields={FIELD_UBAH_AKUN}
+      initial={{ nama_lengkap: data.nama_lengkap, email: data.email, role: data.role }}
+      fields={fieldUbahInternal(data.id === adminId)}
       footerKiri={tombolStatus}
     />
   );
 }
 
-export default function PenggunaView({ filter, users, walkIn, kodeBerikut, adminId }) {
+/** keterangan alur: perubahan akun pasien (lupa password / ganti email) masuk lewat resepsionis ke admin */
+function CatatanAkses() {
+  return (
+    <div className="mb-5 flex items-start gap-2.5 rounded-2xl border border-biru/25 bg-biru/6 p-4 text-[13px] leading-relaxed text-navy">
+      <FiInfo className="mt-0.5 shrink-0" />
+      <p>
+        Admin bisa mengubah seluruh data akun: nama, email, password, role staf, dan biodata pasien. Resepsionis hanya memperbaiki biodata pasien di meja
+        depan, jadi permintaan lupa password atau ganti email diteruskan resepsionis ke sini. Buka akunnya dengan tombol Ubah, lalu isi email atau password
+        baru.
+      </p>
+    </div>
+  );
+}
+
+export default function PenggunaView({ filter, users, walkIn = [], kodeBerikut, adminId, poli = [] }) {
   const [modal, setModal] = useState(null);
+  const [biodata, setBiodata] = useState(null);
   const tutup = () => setModal(null);
   let dataUbah = null;
   if (modal && modal.tipe === 'ubah') dataUbah = modal.data;
@@ -201,6 +293,8 @@ export default function PenggunaView({ filter, users, walkIn, kodeBerikut, admin
           <FaUserMd /> Daftarkan dokter
         </Button>
       </PageHeader>
+
+      <CatatanAkses />
 
       <Card>
         <FilterBar
@@ -266,11 +360,18 @@ export default function PenggunaView({ filter, users, walkIn, kodeBerikut, admin
             { key: 'rm', label: 'No. RM', role: 'subtitle' },
             { key: 'telp', label: 'Telepon' },
             { key: 'dibuat', label: 'Terdaftar', nowrap: true },
+            { key: 'aksi', label: 'Aksi', role: 'actions' },
           ]}
           rows={walkIn.map((p) => ({
             id: p.id,
             avatar: p.nama_pasien,
-            cells: { nama: p.nama_pasien, rm: p.no_rekam_medis, telp: p.no_telepon, dibuat: tanggal(p.created_at) },
+            cells: {
+              nama: p.nama_pasien,
+              rm: p.no_rekam_medis,
+              telp: p.no_telepon,
+              dibuat: tanggal(p.created_at),
+              aksi: <TombolUbah onClick={() => setBiodata(p)} />,
+            },
           }))}
         />
       </Card>
@@ -283,7 +384,7 @@ export default function PenggunaView({ filter, users, walkIn, kodeBerikut, admin
         action={simpanDokterAction}
         submitLabel="Daftarkan dokter"
         initial={{ kode_dokter: kodeBerikut }}
-        fields={FIELD_DOKTER_BARU}
+        fields={fieldDokterBaru(poli)}
       />
       <FormModal
         open={Boolean(modal) && modal.tipe === 'internal'}
@@ -294,7 +395,8 @@ export default function PenggunaView({ filter, users, walkIn, kodeBerikut, admin
         submitLabel="Buat akun"
         fields={FIELD_AKUN_INTERNAL}
       />
-      <ModalUbah data={dataUbah} adminId={adminId} onClose={tutup} />
+      <ModalUbah data={dataUbah} adminId={adminId} poli={poli} onClose={tutup} />
+      <ModalBiodataPasien pasien={biodata} onClose={() => setBiodata(null)} />
     </>
   );
 }

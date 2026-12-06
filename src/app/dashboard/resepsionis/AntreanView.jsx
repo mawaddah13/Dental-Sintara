@@ -1,11 +1,13 @@
 'use client';
 
 // tampilan antrean hari ini untuk resepsionis
-import { useEffect, useRef, useState } from 'react';
-import { FiCheck, FiCheckSquare, FiChevronDown, FiClock, FiInbox, FiPackage, FiUserPlus, FiUsers } from 'react-icons/fi';
-import { TombolAksi, TombolBatal } from '@/components/Actions';
+import { useState } from 'react';
+import { FiCheckSquare, FiClock, FiEdit2, FiInbox, FiPackage, FiUserPlus, FiUsers } from 'react-icons/fi';
+import { ModalAlasan, TombolAksi, dataBatalKunjungan } from '@/components/Actions';
 import DataTable from '@/components/DataTable';
-import { Badge, Button, Card, CardHead, Kpi, KpiRow, PageHeader, StatusVerifikasi, cn } from '@/components/ui';
+import ModalBiodataPasien from '@/components/ModalBiodataPasien';
+import Pilihan from '@/components/Pilihan';
+import { Badge, Button, Card, CardHead, Kpi, KpiRow, PageHeader, cn } from '@/components/ui';
 import { apiKunjungan } from '@/lib/browser/api';
 import { jam, tanggalHari } from '@/lib/format';
 
@@ -57,10 +59,41 @@ function rentangJam(k) {
   return `${String(k.jam_mulai).slice(0, 5)} – ${String(k.jam_selesai).slice(0, 5)}`;
 }
 
-function TiketAntrean({ k, kolom, index }) {
+/** biodata pasien dari baris kunjungan, untuk form edit data pasien */
+function biodataDariKunjungan(k) {
+  return {
+    id: k.fk_pasien_id,
+    no_rekam_medis: k.no_rekam_medis,
+    nama_pasien: k.nama_pasien,
+    nik: k.nik,
+    tgl_lahir: k.tgl_lahir,
+    jenis_kelamin: k.jenis_kelamin,
+    no_telepon: k.no_telepon,
+    alamat: k.alamat,
+    riwayat_alergi: k.riwayat_alergi,
+    punya_akun: k.pasien_punya_akun,
+  };
+}
+
+function TombolEditPasien({ onClick }) {
+  return (
+    <Button size="xs" variant="kaca" onClick={onClick}>
+      <FiEdit2 /> Edit data pasien
+    </Button>
+  );
+}
+
+/** tombol batal hanya membuka modal; modalnya sendiri dirender di luar kartu, di akhir halaman */
+function TombolBukaBatal({ label, onClick }) {
+  return (
+    <Button size="xs" variant="bahaya" onClick={onClick}>
+      {label}
+    </Button>
+  );
+}
+
+function TiketAntrean({ k, kolom, index, onBatal }) {
   const bisaBatal = ['terjadwal', 'menunggu'].includes(k.status_kunjungan);
-  // status verifikasi identitas hanya perlu dicek saat pasien belum tiba (kolom terjadwal)
-  const tampilVerifikasi = kolom.status === 'terjadwal' && k.status_verifikasi !== 'TERVERIFIKASI';
   return (
     <div
       className={cn(
@@ -79,14 +112,11 @@ function TiketAntrean({ k, kolom, index }) {
             </div>
           </div>
         </div>
-        {(k.jenis_kunjungan === 'walk-in' || tampilVerifikasi) && (
+        {k.jenis_kunjungan === 'walk-in' && (
           <div className="flex flex-wrap gap-1.5">
-            {k.jenis_kunjungan === 'walk-in' && (
-              <Badge warna="abu" titik={false}>
-                Walk-in
-              </Badge>
-            )}
-            {tampilVerifikasi && <StatusVerifikasi status={k.status_verifikasi} />}
+            <Badge warna="abu" titik={false}>
+              Walk-in
+            </Badge>
           </div>
         )}
       </div>
@@ -97,91 +127,22 @@ function TiketAntrean({ k, kolom, index }) {
               {kolom.aksi.label}
             </TombolAksi>
           )}
-          {bisaBatal && <TombolBatal size="xs" label="Batal" onBatal={(alasan) => apiKunjungan.batal(k.id, alasan)} keterangan={`${k.kode_kunjungan}, ${k.nama_pasien}`} />}
+          {bisaBatal && <TombolBukaBatal label="Batal" onClick={() => onBatal(k)} />}
         </div>
       )}
     </div>
   );
 }
 
-/** dropdown filter papan (dibuat sendiri supaya daftar pilihannya ikut gaya aplikasi, bukan bawaan browser) */
+/** filter papan memakai dropdown aplikasi (sama dengan dropdown lain), bukan select bawaan browser */
 function FilterPapan({ pilihan, onPilih }) {
-  const [buka, setBuka] = useState(false);
-  const wadah = useRef(null);
-
-  // tutup saat klik di luar dropdown atau menekan esc
-  useEffect(() => {
-    if (!buka) return undefined;
-    const klikLuar = (e) => {
-      if (wadah.current && !wadah.current.contains(e.target)) setBuka(false);
-    };
-    const tombolEsc = (e) => {
-      if (e.key === 'Escape') setBuka(false);
-    };
-    document.addEventListener('mousedown', klikLuar);
-    document.addEventListener('keydown', tombolEsc);
-    return () => {
-      document.removeEventListener('mousedown', klikLuar);
-      document.removeEventListener('keydown', tombolEsc);
-    };
-  }, [buka]);
-
-  const opsi = [{ status: 'semua', label: 'Semua status' }];
-  for (const k of KOLOM_PAPAN) opsi.push({ status: k.status, label: k.judul });
-  let labelAktif = opsi[0].label;
-  const terpilih = opsi.find((o) => o.status === pilihan);
-  if (terpilih) labelAktif = terpilih.label;
-
-  const pilih = (status) => {
-    onPilih(status);
-    setBuka(false);
-  };
-
+  const opsi = [{ value: 'semua', label: 'Semua status' }];
+  for (const k of KOLOM_PAPAN) opsi.push({ value: k.status, label: k.judul });
   return (
     <div className="flex w-full items-center gap-2 sm:w-auto">
       <span className="shrink-0 text-[13px] font-semibold text-teks-sedang">Tampilkan</span>
-      <div ref={wadah} className="relative flex-1 sm:flex-none">
-        <button
-          type="button"
-          onClick={() => setBuka(!buka)}
-          aria-haspopup="listbox"
-          aria-expanded={buka}
-          className={cn(
-            'flex h-11 w-full items-center justify-between gap-3 rounded-2xl border bg-white/90 px-3.5 text-sm font-semibold text-navy duration-300 sm:w-48',
-            buka && 'border-biru/40 ring-4 ring-biru/10',
-            !buka && 'border-navy/12 hover:border-biru/30',
-          )}
-        >
-          {labelAktif}
-          <FiChevronDown className={cn('size-4 shrink-0 text-biru transition-transform duration-300', buka && 'rotate-180')} />
-        </button>
-        {buka && (
-          <ul
-            role="listbox"
-            aria-label="Filter status antrean"
-            className="glass-pekat animate-dropdown absolute top-full right-0 z-30 mt-2 w-full overflow-hidden rounded-2xl p-1.5 shadow-[0_18px_40px_-18px_rgba(11,42,91,0.45)] sm:w-48"
-          >
-            {opsi.map((o) => {
-              const aktif = o.status === pilihan;
-              return (
-                <li key={o.status} role="option" aria-selected={aktif}>
-                  <button
-                    type="button"
-                    onClick={() => pilih(o.status)}
-                    className={cn(
-                      'flex h-10 w-full items-center justify-between rounded-xl px-3 text-left text-sm duration-200',
-                      aktif && 'bg-navy font-semibold text-white',
-                      !aktif && 'text-teks-sedang hover:bg-biru/8 hover:text-biru',
-                    )}
-                  >
-                    {o.label}
-                    {aktif && <FiCheck className="size-4" />}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+      <div className="min-w-0 flex-1 sm:w-48 sm:flex-none">
+        <Pilihan value={pilihan} onChange={onPilih} options={opsi} aria-label="Filter status antrean" className="font-semibold text-navy" />
       </div>
     </div>
   );
@@ -189,6 +150,9 @@ function FilterPapan({ pilihan, onPilih }) {
 
 export default function AntreanView({ hariIni, pending, antrean, stat }) {
   const [pilihan, setPilihan] = useState('semua');
+  const [diedit, setDiedit] = useState(null);
+  const [dibatalkan, setDibatalkan] = useState(null);
+  const bukaBatal = (k) => setDibatalkan(dataBatalKunjungan(`${k.kode_kunjungan}, ${k.nama_pasien}`, (alasan) => apiKunjungan.batal(k.id, alasan)));
   // satu status dipilih = hanya kolom itu yang tampil, selebar papan
   let kolomTampil = KOLOM_PAPAN;
   let susunan = 'sm:grid-cols-2 2xl:grid-cols-4';
@@ -253,7 +217,8 @@ export default function AntreanView({ hariIni, pending, antrean, stat }) {
                   <TombolAksi size="xs" onRun={() => apiKunjungan.ubahStatus(k.id, 'terjadwal')}>
                     <FiCheckSquare /> Setujui
                   </TombolAksi>
-                  <TombolBatal size="xs" label="Tolak" onBatal={(alasan) => apiKunjungan.batal(k.id, alasan)} keterangan={`${k.kode_kunjungan}, ${k.nama_pasien}`} />
+                  <TombolBukaBatal label="Tolak" onClick={() => bukaBatal(k)} />
+                  <TombolEditPasien onClick={() => setDiedit(biodataDariKunjungan(k))} />
                 </>
               ),
             },
@@ -262,7 +227,7 @@ export default function AntreanView({ hariIni, pending, antrean, stat }) {
       </Card>
 
       <Card id="papan" className="mt-5 scroll-mt-6">
-        <CardHead title="Papan antrean" subtitle="Perbarui status saat pasien tiba dan saat dipanggil ke ruang periksa.">
+        <CardHead title="Papan antrean" subtitle="Perbarui status pasien sampai dipanggil ke ruang periksa. Perbaikan biodata dilakukan di halaman Data Pasien.">
           <FilterPapan pilihan={pilihan} onPilih={setPilihan} />
         </CardHead>
         <div className={cn('grid gap-3.5', susunan)}>
@@ -280,7 +245,7 @@ export default function AntreanView({ hariIni, pending, antrean, stat }) {
                 {daftar.length === 0 && <p className="text-[13px] text-teks-pudar">Kosong</p>}
                 <div className={cn('grid gap-2.5', susunanKartu)}>
                   {daftar.map((k, i) => (
-                    <TiketAntrean key={k.id} k={k} kolom={kolom} index={i} />
+                    <TiketAntrean key={k.id} k={k} kolom={kolom} index={i} onBatal={bukaBatal} />
                   ))}
                 </div>
               </div>
@@ -288,6 +253,10 @@ export default function AntreanView({ hariIni, pending, antrean, stat }) {
           })}
         </div>
       </Card>
+
+      {/* modal di lapisan paling luar halaman, bukan di dalam kartu, supaya latarnya menutupi seluruh layar termasuk sidebar */}
+      <ModalAlasan data={dibatalkan} onClose={() => setDibatalkan(null)} />
+      <ModalBiodataPasien pasien={diedit} onClose={() => setDiedit(null)} />
     </>
   );
 }

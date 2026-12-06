@@ -1,6 +1,7 @@
 // aturan bisnis kunjungan: booking, walk-in, antrean, pembatalan, pemeriksaan (br-04 s/d br-07)
 import { transaksiDb } from '../db';
 import { layananDiizinkan } from '../konstanta';
+import { tanggal as formatTanggal } from '../format';
 import { ErrorAplikasi, PESAN_USIA_AKUN, USIA_MIN_AKUN, nilaiBoolean, opsiTeks, wajibBulat, wajibDataPasien, wajibPilihan, wajibTanggal, wajibTeks } from '../validasi';
 
 const HARI_ISO = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
@@ -43,17 +44,27 @@ async function buatKunjungan(c, { pasienId, jadwalId, tanggal, keluhan, jenis, d
   await kunciTanggal(c, tanggal);
   const { rows: jr } = await c.query(
     `SELECT j.id, j.fk_dokter_id, j.hari_praktik, j.jam_mulai, j.jam_selesai, j.kuota_harian, j.status_jadwal, d.status_aktif, d.nama_dokter,
+            po.is_active AS poli_aktif, po.nama_poli,
+            j.nonaktif_tanggal IS NOT NULL AS libur_sepekan, j.nonaktif_tanggal = $2::DATE AS libur_di_tanggal,
             ($2::DATE - CURRENT_DATE) AS selisih_hari,
             ($2::DATE + j.jam_selesai) <= LOCALTIMESTAMP AS sesi_lewat,
             ($2::DATE + j.jam_selesai - INTERVAL '1 hour') <= LOCALTIMESTAMP AS waktu_habis,
             DATE_PART('isodow', $2::DATE)::INT AS isodow
        FROM jadwal_layanan j JOIN dokter d ON d.id = j.fk_dokter_id
+       JOIN poli po ON po.id = d.fk_poli_id
       WHERE j.id = $1 FOR UPDATE OF j`,
     [jadwalId, tanggal],
   );
   const j = jr[0];
   if (!j) throw new ErrorAplikasi('Jadwal praktik tidak ditemukan.', 404);
-  if (j.status_jadwal !== 'aktif' || !j.status_aktif) throw new ErrorAplikasi('Jadwal praktik ini sedang tidak aktif.');
+  if (!j.status_aktif) throw new ErrorAplikasi('Jadwal praktik ini sedang tidak aktif.');
+  // poli nonaktif tidak menerima kunjungan baru (booking maupun walk-in)
+  if (!j.poli_aktif) throw new ErrorAplikasi(`Poli ${j.nama_poli} sedang nonaktif dan tidak menerima kunjungan baru.`);
+  // jadwal yang diliburkan sepekan hanya tutup pada tanggal liburnya, pekan lain tetap bisa dipesan
+  if (j.status_jadwal !== 'aktif') {
+    if (!j.libur_sepekan) throw new ErrorAplikasi('Jadwal praktik ini sedang tidak aktif.');
+    if (j.libur_di_tanggal) throw new ErrorAplikasi(`${j.nama_dokter} libur pada sesi ini tanggal ${formatTanggal(tanggal)}. Silakan pilih tanggal atau sesi lain.`);
+  }
   if (j.isodow === 7) throw new ErrorAplikasi('Klinik tutup pada hari Minggu.');
   if (HARI_ISO[j.isodow - 1] !== j.hari_praktik) {
     throw new ErrorAplikasi(`Tanggal yang dipilih jatuh pada hari ${HARI_ISO[j.isodow - 1]}, sedangkan sesi ini hari ${j.hari_praktik}.`);
@@ -107,10 +118,11 @@ async function ambilTiket(c, id) {
   const { rows } = await c.query(
     `SELECT k.id, k.kode_kunjungan, TO_CHAR(k.tanggal_kunjungan, 'YYYY-MM-DD') AS tanggal_kunjungan,
             TO_CHAR(k.jam_mulai, 'HH24:MI') AS jam_mulai, TO_CHAR(k.jam_selesai, 'HH24:MI') AS jam_selesai,
-            k.nomor_antrean, k.status_kunjungan, d.nama_dokter, d.spesialisasi,
-            p.nama_pasien, p.status_verifikasi, (p.fk_user_id IS NOT NULL AND p.fk_user_id = k.fk_didaftarkan_oleh) AS untuk_diri_sendiri
+            k.nomor_antrean, k.status_kunjungan, d.nama_dokter, po.nama_poli AS spesialisasi,
+            p.nama_pasien, (p.fk_user_id IS NOT NULL AND p.fk_user_id = k.fk_didaftarkan_oleh) AS untuk_diri_sendiri
        FROM kunjungan k
        JOIN dokter d ON d.id = k.fk_dokter_id
+       JOIN poli po ON po.id = d.fk_poli_id
        JOIN pasien p ON p.id = k.fk_pasien_id
       WHERE k.id = $1`,
     [id],
@@ -304,7 +316,10 @@ export async function simpanPemeriksaan(userId, b) {
   }
 
   await transaksiDb(async (c) => {
-    const { rows: dr } = await c.query(`SELECT id, spesialisasi FROM dokter WHERE fk_user_id = $1`, [userId]);
+    const { rows: dr } = await c.query(
+      `SELECT d.id, p.nama_poli AS spesialisasi FROM dokter d JOIN poli p ON p.id = d.fk_poli_id WHERE d.fk_user_id = $1`,
+      [userId],
+    );
     if (!dr.length) throw new ErrorAplikasi('Profil dokter tidak ditemukan.', 404);
     const { rows } = await c.query(`SELECT id, fk_dokter_id, status_kunjungan FROM kunjungan WHERE id = $1 FOR UPDATE`, [kunjunganId]);
     const k = rows[0];
@@ -312,7 +327,11 @@ export async function simpanPemeriksaan(userId, b) {
     if (k.fk_dokter_id !== dr[0].id) throw new ErrorAplikasi('Kunjungan ini bukan pasien Anda.', 403);
     if (k.status_kunjungan !== 'diperiksa') throw new ErrorAplikasi('Hasil pemeriksaan hanya dapat diinput saat status kunjungan Diperiksa.');
 
-    const { rows: lay } = await c.query(`SELECT id, nama_layanan, kategori_poli FROM layanan_gigi WHERE id = $1 AND is_active`, [layananId]);
+    const { rows: lay } = await c.query(
+      `SELECT l.id, l.nama_layanan, p.nama_poli AS kategori_poli FROM layanan_gigi l JOIN poli p ON p.id = l.fk_poli_id
+        WHERE l.id = $1 AND l.is_active`,
+      [layananId],
+    );
     if (!lay.length) throw new ErrorAplikasi('Layanan tidak ditemukan / tidak aktif.');
     // dokter hanya boleh mengerjakan layanan umum + layanan spesialisasinya sendiri
     if (!layananDiizinkan(dr[0].spesialisasi, lay[0].kategori_poli)) {

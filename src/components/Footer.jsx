@@ -1,8 +1,9 @@
-// footer halaman publik
+// footer halaman publik. daftar poli diambil dari master poli (hanya poli aktif)
 import Link from 'next/link';
 import { FiClock, FiMail, FiMapPin, FiPhone } from 'react-icons/fi';
 import Logo from './Logo';
-import { KLINIK, POLI } from '@/data/klinik';
+import { KLINIK } from '@/data/klinik';
+import { daftarPoli } from '@/lib/query';
 
 const MENU_FOOTER = [
   { href: '/', label: 'Beranda' },
@@ -12,7 +13,8 @@ const MENU_FOOTER = [
   { href: '/obat', label: 'Apotek Klinik' },
 ];
 
-export default function Footer() {
+export default async function Footer() {
+  const poliAktif = await daftarPoli({ hanyaAktif: true });
   return (
     <footer className="mt-24 border-t border-navy/10 bg-white/60 text-sm text-teks-sedang backdrop-blur-md">
       <div className="mx-auto max-w-[1200px] px-5 pt-14 pb-10">
@@ -47,13 +49,13 @@ export default function Footer() {
           <div>
             <h3 className="text-xs font-bold tracking-wider text-navy uppercase">Layanan Poli</h3>
             <ul className="mt-4 grid gap-2.5 text-[13px] text-teks-pudar">
-              {POLI.map((poli) => (
-                <li key={poli.nama}>
+              {poliAktif.map((poli) => (
+                <li key={poli.id}>
                   <Link
-                    href={`/jadwal-dokter?spesialisasi=${encodeURIComponent(poli.nama)}`}
+                    href={`/jadwal-dokter?spesialisasi=${encodeURIComponent(poli.nama_poli)}`}
                     className="transition-colors hover:text-biru"
                   >
-                    {poli.nama}
+                    {poli.nama_poli}
                   </Link>
                 </li>
               ))}

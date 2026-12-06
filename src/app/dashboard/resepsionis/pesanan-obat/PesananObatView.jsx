@@ -1,10 +1,11 @@
 'use client';
 
-// tampilan verifikasi pesanan obat
-import { TombolAksi, TombolAlasan } from '@/components/Actions';
+// tampilan verifikasi pesanan obat. tombol di tabel hanya membuka modal; modalnya dirender di luar kartu
+import { useState } from 'react';
+import { ModalAlasan, ModalKonfirmasi, TombolAksi } from '@/components/Actions';
 import FilterBar from '@/components/FilterBar';
 import TransaksiTable from '@/components/TransaksiTable';
-import { Card, PageHeader, Tooltip } from '@/components/ui';
+import { Button, Card, PageHeader, Tooltip } from '@/components/ui';
 import { STATUS_TRANSAKSI, TRANSAKSI_AKTIF } from '@/lib/konstanta';
 import { URUTAN } from '@/data/navigasi';
 import { ATURAN } from '@/lib/validasi';
@@ -13,7 +14,7 @@ import { apiTransaksi } from '@/lib/browser/api';
 // tombol di kolom aksi desktop dibuat selebar wadahnya dengan teks di tengah
 const TOMBOL_SAMA = 'justify-center text-center xl:w-full';
 
-function AksiPesanan({ t }) {
+function AksiPesanan({ t, onKonfirmasi, onAlasan }) {
   if (!TRANSAKSI_AKTIF.includes(t.status_transaksi)) return <span className="hidden lg:inline text-teks-pudar">-</span>;
   const kurang = t.items.find((i) => i.status_persetujuan !== 'ditolak' && i.jumlah > i.stok);
   const menunggu = t.items.filter((i) => i.status_persetujuan === 'menunggu').length;
@@ -31,25 +32,44 @@ function AksiPesanan({ t }) {
         </Tooltip>
       )}
       {t.status_transaksi === 'siap_diambil' && (
-        <TombolAksi size="xs" variant="sukses" className={TOMBOL_SAMA} konfirmasi="Pembayaran sudah diterima di kasir? Stok obat akan dikurangi." onRun={() => apiTransaksi.ubahStatus(t.id, 'selesai')}>
+        <Button
+          size="xs"
+          variant="sukses"
+          className={TOMBOL_SAMA}
+          onClick={() =>
+            onKonfirmasi({
+              pesan: 'Pembayaran sudah diterima di kasir? Stok obat akan dikurangi.',
+              label: 'Lunas & diserahkan',
+              variant: 'sukses',
+              onRun: () => apiTransaksi.ubahStatus(t.id, 'selesai'),
+            })
+          }
+        >
           Lunas & diserahkan
-        </TombolAksi>
+        </Button>
       )}
-      <TombolAlasan
-        label="Batalkan"
+      <Button
+        size="xs"
+        variant="bahaya"
         className={TOMBOL_SAMA}
-        judul="Batalkan pesanan"
-        keterangan={`${t.kode_transaksi}, ${t.nama_pasien}. Alasan ini akan terlihat oleh pasien.`}
-        labelKirim="Batalkan pesanan"
-        placeholder="Contoh: pasien tidak datang mengambil obat"
-        onKirim={(alasan) => apiTransaksi.ubahStatus(t.id, 'batal', alasan)}
-      />
+        onClick={() =>
+          onAlasan({
+            judul: 'Batalkan pesanan',
+            keterangan: `${t.kode_transaksi}, ${t.nama_pasien}. Alasan ini akan terlihat oleh pasien.`,
+            labelKirim: 'Batalkan pesanan',
+            placeholder: 'Contoh: pasien tidak datang mengambil obat',
+            onKirim: (alasan) => apiTransaksi.ubahStatus(t.id, 'batal', alasan),
+          })
+        }
+      >
+        Batalkan
+      </Button>
     </div>
   );
 }
 
 /** keputusan resepsionis untuk obat keras pilihan pasien (obat resep & obat bebas tidak perlu diputuskan) */
-function AksiItem({ t, i }) {
+function AksiItem({ t, i, onAlasan }) {
   if (t.status_transaksi !== 'menunggu_konfirmasi' || i.sumber !== 'mandiri' || !i.butuh_resep) return null;
   return (
     <>
@@ -59,21 +79,30 @@ function AksiItem({ t, i }) {
         </TombolAksi>
       )}
       {i.status_persetujuan !== 'ditolak' && (
-        <TombolAlasan
-          label="Tolak"
-          judul={`Tolak ${i.nama_obat}`}
-          keterangan="Obat ini tidak akan dihitung di total pesanan. Alasan ini akan terlihat oleh pasien."
-          labelKirim="Tolak obat"
-          placeholder="Contoh: obat keras ini perlu pemeriksaan dokter terlebih dahulu"
-          aturan={ATURAN.alasanTolak}
-          onKirim={(alasan) => apiTransaksi.putuskanItem(t.id, i.detail_id, 'ditolak', alasan)}
-        />
+        <Button
+          size="xs"
+          variant="bahaya"
+          onClick={() =>
+            onAlasan({
+              judul: `Tolak ${i.nama_obat}`,
+              keterangan: 'Obat ini tidak akan dihitung di total pesanan. Alasan ini akan terlihat oleh pasien.',
+              labelKirim: 'Tolak obat',
+              placeholder: 'Contoh: obat keras ini perlu pemeriksaan dokter terlebih dahulu',
+              aturan: ATURAN.alasanTolak,
+              onKirim: (alasan) => apiTransaksi.putuskanItem(t.id, i.detail_id, 'ditolak', alasan),
+            })
+          }
+        >
+          Tolak
+        </Button>
       )}
     </>
   );
 }
 
-export default function PesananObatView({ filter, transaksi }) {
+export default function PesananObatView({ filter, transaksi = [] }) {
+  const [konfirmasi, setKonfirmasi] = useState(null);
+  const [alasan, setAlasan] = useState(null);
   return (
     <>
       <PageHeader title="Verifikasi pesanan obat" subtitle="Setujui atau tolak obat keras pilihan pasien, konfirmasi pesanan, siapkan obat, lalu selesaikan setelah pembayaran diterima. Stok berkurang saat pesanan selesai." />
@@ -88,8 +117,19 @@ export default function PesananObatView({ filter, transaksi }) {
             { name: 'urut', label: 'Urutkan', type: 'select', all: false, options: URUTAN.transaksi },
           ]}
         />
-        <TransaksiTable transaksi={transaksi} tampilPasien tampilStok empty="Tidak ada pesanan obat pada filter ini." aksi={(t) => <AksiPesanan t={t} />} aksiItem={(t, i) => <AksiItem t={t} i={i} />} />
+        <TransaksiTable
+          transaksi={transaksi}
+          tampilPasien
+          tampilStok
+          empty="Tidak ada pesanan obat pada filter ini."
+          aksi={(t) => <AksiPesanan t={t} onKonfirmasi={setKonfirmasi} onAlasan={setAlasan} />}
+          aksiItem={(t, i) => <AksiItem t={t} i={i} onAlasan={setAlasan} />}
+        />
       </Card>
+
+      {/* modal di lapisan paling luar halaman supaya latarnya menutupi seluruh layar termasuk sidebar */}
+      <ModalKonfirmasi data={konfirmasi} onClose={() => setKonfirmasi(null)} />
+      <ModalAlasan data={alasan} onClose={() => setAlasan(null)} />
     </>
   );
 }

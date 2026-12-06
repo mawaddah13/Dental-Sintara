@@ -4,9 +4,8 @@ import ProfilDokterView from './ProfilDokterView';
 import PublicShell from '@/components/PublicShell';
 import { ambilSesi } from '@/lib/sesi';
 import { tautanBooking } from '@/data/navigasi';
-import { POLI } from '@/data/klinik';
 import { ambilLayanan, ambilProfilDokter } from '@/lib/query';
-import { layananDiizinkan } from '@/lib/konstanta';
+import { POLI_UMUM, layananDiizinkan } from '@/lib/konstanta';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,15 +32,15 @@ export default async function ProfilDokterPage({ params }) {
   if (!dokter) notFound();
 
   const isPasien = Boolean(sesi) && sesi.role === 'pasien';
-  const poli = POLI.find((p) => p.nama === dokter.spesialisasi);
+  // deskripsi poli diambil dari master poli di database
   let bidang = '';
-  if (poli) bidang = poli.desc;
+  if (dokter.deskripsi_poli) bidang = dokter.deskripsi_poli;
 
   // layanan umum dikerjakan semua dokter, layanan spesialis hanya oleh dokter spesialisnya
   const bolehDitangani = semuaLayanan.filter((l) => layananDiizinkan(dokter.spesialisasi, l.kategori_poli));
   const ringkas = (l) => ({ id: l.id, nama: l.nama_layanan, biaya: l.estimasi_biaya });
-  const layananUmum = bolehDitangani.filter((l) => l.kategori_poli === 'Gigi Umum').map(ringkas);
-  const layananKhusus = bolehDitangani.filter((l) => l.kategori_poli !== 'Gigi Umum').map(ringkas);
+  const layananUmum = bolehDitangani.filter((l) => l.kategori_poli === POLI_UMUM).map(ringkas);
+  const layananKhusus = bolehDitangani.filter((l) => l.kategori_poli !== POLI_UMUM).map(ringkas);
 
   return (
     <PublicShell>

@@ -7,7 +7,10 @@ export const dynamic = 'force-dynamic';
 
 export default async function DokterLayout({ children }) {
   const sesi = await wajibLoginHalaman('dokter');
-  const dokter = await satu('SELECT nama_dokter, spesialisasi FROM dokter WHERE fk_user_id = $1', [sesi.uid]);
+  const dokter = await satu(
+    'SELECT d.nama_dokter, p.nama_poli AS spesialisasi FROM dokter d JOIN poli p ON p.id = d.fk_poli_id WHERE d.fk_user_id = $1',
+    [sesi.uid],
+  );
   let nama = sesi.nama;
   let sub = '';
   if (dokter) {

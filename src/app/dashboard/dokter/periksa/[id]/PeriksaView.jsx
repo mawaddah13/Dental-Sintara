@@ -4,8 +4,8 @@
 import { useState } from 'react';
 import { FiAlertTriangle, FiArrowLeft, FiCheckCircle, FiPlus, FiTrash2 } from 'react-icons/fi';
 import { simpanPemeriksaanAction } from '@/app/action/dokter';
+import Pilihan from '@/components/Pilihan';
 import { AlergiAlert, Button, Card, CardHead, Field, PageHeader, StatusKunjungan, cn } from '@/components/ui';
-import { SPESIALISASI } from '@/lib/konstanta';
 import { useForm } from '@/lib/browser/aksi';
 import { ATURAN } from '@/lib/validasi';
 import { cocokAlergi, jam, strip, tanggal, tanggalHari, umur } from '@/lib/format';
@@ -26,14 +26,14 @@ function BarisResep({ baris, obat, alergi, salah, onUbah, onHapus }) {
   return (
     <div className={cn('animate-dropdown grid gap-1.5 rounded-2xl border bg-white/60 p-3', salah && 'border-merah/50', !salah && 'border-transparent')}>
       <div className="grid grid-cols-[1fr_76px] gap-2 sm:grid-cols-[1.6fr_76px_1.4fr_auto]">
-        <select className="input" value={baris.fk_obat_id} onChange={(e) => onUbah('fk_obat_id', e.target.value)} aria-label="Obat" aria-invalid={salah && !baris.fk_obat_id}>
-          <option value="">Pilih obat</option>
-          {obat.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.nama_obat} (stok {o.stok})
-            </option>
-          ))}
-        </select>
+        <Pilihan
+          value={baris.fk_obat_id}
+          onChange={(v) => onUbah('fk_obat_id', v)}
+          placeholder="Pilih obat"
+          aria-label="Obat"
+          aria-invalid={salah && !baris.fk_obat_id}
+          options={obat.map((o) => ({ value: String(o.id), label: `${o.nama_obat} (stok ${o.stok})` }))}
+        />
         <input type="number" className="input" min={1} max={100} value={baris.jumlah} onChange={(e) => onUbah('jumlah', e.target.value)} aria-label="Jumlah" />
         <input
           className="input"
@@ -62,7 +62,17 @@ function FormPemeriksaan({ kunjungan, layanan, obat }) {
   const [resep, setResep] = useState([]);
   const [barisSalah, setBarisSalah] = useState([]);
   const alergi = kunjungan.riwayat_alergi;
-  const urutanPoli = [kunjungan.spesialisasi, ...SPESIALISASI.filter((s) => s !== kunjungan.spesialisasi)];
+  // pilihan layanan dikelompokkan per poli, poli milik dokter tampil paling atas
+  const urutanPoli = [kunjungan.spesialisasi];
+  for (const l of layanan) {
+    if (!urutanPoli.includes(l.kategori_poli)) urutanPoli.push(l.kategori_poli);
+  }
+  const opsiLayanan = [];
+  for (const poli of urutanPoli) {
+    for (const l of layanan) {
+      if (l.kategori_poli === poli) opsiLayanan.push({ value: String(l.id), label: l.nama_layanan, grup: poli });
+    }
+  }
 
   const { errors, kirimForm, saatDiubah, sedangProses } = useForm({
     aturan: ATURAN.pemeriksaan,
@@ -98,22 +108,7 @@ function FormPemeriksaan({ kunjungan, layanan, obat }) {
       <CardHead title="Hasil pemeriksaan" subtitle="Menyimpan form ini menyelesaikan kunjungan pasien." />
       <div className="grid gap-4">
         <Field label="Layanan / tindakan" error={errors.fk_layanan_id}>
-          <select name="fk_layanan_id" className="input" defaultValue="">
-            <option value="" disabled>
-              Pilih layanan yang dikerjakan
-            </option>
-            {urutanPoli.map((poli) => (
-              <optgroup key={poli} label={poli}>
-                {layanan
-                  .filter((l) => l.kategori_poli === poli)
-                  .map((l) => (
-                    <option key={l.id} value={l.id}>
-                      {l.nama_layanan}
-                    </option>
-                  ))}
-              </optgroup>
-            ))}
-          </select>
+          <Pilihan name="fk_layanan_id" options={opsiLayanan} placeholder="Pilih layanan yang dikerjakan" aria-label="Layanan / tindakan" />
         </Field>
         <Field label="Diagnosa gigi" error={errors.diagnosa}>
           <textarea name="diagnosa" className="input" placeholder="Contoh: Karies media gigi 46" />

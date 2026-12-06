@@ -42,6 +42,8 @@ export const SIDEBAR_MENU = {
   resepsionis: [
     { href: '/dashboard/resepsionis', label: 'Antrean Hari Ini', icon: FiGrid },
     { href: '/dashboard/resepsionis/walk-in', label: 'Daftar Walk-In', icon: FiUserPlus },
+    { href: '/dashboard/resepsionis/jadwal', label: 'Jadwal Dokter', icon: FiCalendar },
+    { href: '/dashboard/resepsionis/pasien', label: 'Data Pasien', icon: FiUserCheck },
     { href: '/dashboard/resepsionis/pesanan-obat', label: 'Pesanan Obat', icon: FiPackage },
     { href: '/dashboard/resepsionis/kunjungan', label: 'Semua Kunjungan', icon: FiList },
     { href: '/dashboard/resepsionis/laporan', label: 'Laporan', icon: FiBarChart2 },
@@ -54,9 +56,9 @@ export const SIDEBAR_MENU = {
   admin: [
     { href: '/dashboard/admin', label: 'Laporan Ringkasan', icon: FiBarChart2 },
     { href: '/dashboard/admin/pengguna', label: 'Pengguna & Dokter', icon: FiUsers },
-    { href: '/dashboard/admin/pasien', label: 'Verifikasi Pasien', icon: FiUserCheck },
-    { href: '/dashboard/admin/jadwal', label: 'Jadwal Layanan', icon: FiCalendar },
+    { href: '/dashboard/admin/poli', label: 'Master Poli', icon: FiGrid },
     { href: '/dashboard/admin/layanan', label: 'Layanan Gigi', icon: FiLayers },
+    { href: '/dashboard/admin/jadwal', label: 'Jadwal Layanan', icon: FiCalendar },
     { href: '/dashboard/admin/obat', label: 'Master Obat', icon: FiPackage },
   ],
 };
@@ -81,9 +83,9 @@ export function menuAktif(menu, pathname) {
 // pilihan urutan (dropdown urutkan) per daftar
 export const URUTAN = {
   pasien: [
-    { value: 'belum', label: 'Belum verifikasi dulu' },
     { value: 'terbaru', label: 'Terdaftar terbaru' },
-    { value: 'nama', label: 'Nama pasien' },
+    { value: 'nama', label: 'Nama pasien A–Z' },
+    { value: 'rm', label: 'No. rekam medis' },
   ],
   kunjungan: [
     { value: 'terbaru', label: 'Tanggal terbaru' },

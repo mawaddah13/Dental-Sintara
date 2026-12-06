@@ -1,16 +1,17 @@
 // tampilan landing page
 import Form from 'next/form';
 import Link from 'next/link';
-import { FaChild, FaTeeth, FaTeethOpen, FaTooth } from 'react-icons/fa';
-import { FiArrowUpRight, FiCheck, FiMail, FiMapPin, FiPhone, FiScissors, FiSearch, FiSun } from 'react-icons/fi';
+import { FiArrowUpRight, FiCheck, FiMail, FiMapPin, FiPhone, FiSearch } from 'react-icons/fi';
 import { ClinicArt, ToothArt } from '@/components/Art';
 import DaftarDokter from '@/components/DaftarDokter';
+import IkonPoli from '@/components/IkonPoli';
+import Pilihan from '@/components/Pilihan';
 import { Badge, Button, cn } from '@/components/ui';
-import { HARI, SPESIALISASI } from '@/lib/konstanta';
-import { KLINIK, POLI } from '@/data/klinik';
-import { rupiah } from '@/lib/format';
+import { HARI } from '@/lib/konstanta';
+import { KLINIK } from '@/data/klinik';
+import { angkaKata, rupiah } from '@/lib/format';
 
-const IKON = { sun: FiSun, scissors: FiScissors, tooth: FaTooth, teeth: FaTeeth, teethOpen: FaTeethOpen, child: FaChild };
+const OPSI_HARI = [{ value: '', label: 'Semua hari' }, ...HARI.map((h) => ({ value: h, label: h }))];
 
 function SectionHead({ title, sub, children }) {
   return (
@@ -35,26 +36,26 @@ function gayaPoli() {
   };
 }
 
+/** kartu poli dari master poli di database (nama, deskripsi, ikon) */
 function KartuPoli({ poli, index, layanan }) {
-  const Ikon = IKON[poli.ikon];
   const g = gayaPoli();
   return (
     <article style={{ '--i': index }} className={cn('animate-stagger hover-lift flex min-h-[250px] flex-col gap-3.5 rounded-3xl p-6', g.kartu)}>
       <div className="flex items-center justify-between">
         <span className={cn('grid size-13 place-items-center rounded-2xl', g.ikon)}>
-          <Ikon size={24} />
+          <IkonPoli ikon={poli.ikon} size={24} />
         </span>
         <Link
-          href={`/jadwal-dokter?spesialisasi=${encodeURIComponent(poli.nama)}`}
-          aria-label={`Dokter ${poli.nama}`}
+          href={`/jadwal-dokter?spesialisasi=${encodeURIComponent(poli.nama_poli)}`}
+          aria-label={`Dokter ${poli.nama_poli}`}
           className={cn('grid size-9 place-items-center rounded-full hover:rotate-45', g.tautan)}
         >
           <FiArrowUpRight />
         </Link>
       </div>
       <div>
-        <h3 className="text-[21px] font-bold">{poli.nama}</h3>
-        <p className={cn('mt-1 text-[13px]', g.pudar)}>{poli.desc}</p>
+        <h3 className="text-[21px] font-bold">{poli.nama_poli}</h3>
+        {poli.deskripsi && <p className={cn('mt-1 text-[13px]', g.pudar)}>{poli.deskripsi}</p>}
       </div>
       <ul className="mt-auto grid gap-2 text-sm">
         {layanan.map((l) => (
@@ -68,7 +69,9 @@ function KartuPoli({ poli, index, layanan }) {
   );
 }
 
-export default function HomeView({ isPasien, bookingHref, layanan, statistik, dokter }) {
+export default function HomeView({ isPasien, bookingHref, poli = [], layanan = [], statistik = {}, dokter = [] }) {
+  const jumlahPoli = angkaKata(poli.length);
+  const opsiSpesialisasi = [{ value: '', label: 'Semua spesialisasi' }, ...poli.map((p) => ({ value: p.nama_poli, label: p.nama_poli }))];
   let tautanDaftar = '/login?tab=daftar';
   let labelDaftar = 'Daftar sebagai pasien';
   if (isPasien) {
@@ -121,21 +124,11 @@ export default function HomeView({ isPasien, bookingHref, layanan, statistik, do
         >
           <label className="grid gap-1.5">
             <span className="text-[13px] font-semibold text-teks-sedang">Spesialisasi</span>
-            <select name="spesialisasi" defaultValue="" className="input">
-              <option value="">Semua spesialisasi</option>
-              {SPESIALISASI.map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
+            <Pilihan name="spesialisasi" options={opsiSpesialisasi} aria-label="Spesialisasi" />
           </label>
           <label className="grid gap-1.5">
             <span className="text-[13px] font-semibold text-teks-sedang">Hari praktik</span>
-            <select name="hari" defaultValue="" className="input">
-              <option value="">Semua hari</option>
-              {HARI.map((h) => (
-                <option key={h}>{h}</option>
-              ))}
-            </select>
+            <Pilihan name="hari" options={OPSI_HARI} aria-label="Hari praktik" />
           </label>
           <label className="grid gap-1.5">
             <span className="text-[13px] font-semibold text-teks-sedang">Nama dokter</span>
@@ -151,13 +144,13 @@ export default function HomeView({ isPasien, bookingHref, layanan, statistik, do
       <section id="layanan" className="mx-auto max-w-[1200px] scroll-mt-28 px-5 pt-24">
         <SectionHead
           title="Layanan perawatan gigi"
-          sub="Enam poli rawat jalan dalam satu klinik. Harga adalah estimasi awal; biaya akhir mengikuti tindakan yang dilakukan dokter."
+          sub={`${jumlahPoli.charAt(0).toUpperCase()}${jumlahPoli.slice(1)} poli rawat jalan dalam satu klinik. Harga adalah estimasi awal; biaya akhir mengikuti tindakan yang dilakukan dokter.`}
         >
           <Button href="/#dokter" variant="kaca">Lihat semua dokter</Button>
         </SectionHead>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-          {POLI.map((p, i) => (
-            <KartuPoli key={p.nama} poli={p} index={i} layanan={layanan.filter((l) => l.kategori_poli === p.nama)} />
+          {poli.map((p, i) => (
+            <KartuPoli key={p.id} poli={p} index={i} layanan={layanan.filter((l) => l.fk_poli_id === p.id)} />
           ))}
         </div>
       </section>
@@ -167,9 +160,8 @@ export default function HomeView({ isPasien, bookingHref, layanan, statistik, do
         <div className="grid items-center gap-12 lg:grid-cols-2">
           <div className="glass relative flex min-h-[380px] flex-col justify-between overflow-hidden rounded-[32px] p-7">
             <div className="glass-pekat relative z-10 max-w-[240px] rounded-[18px] p-4">
-              <Badge titik={false}>Sejak {KLINIK.berdiri}</Badge>
-              <b className="mt-2 block text-[22px] leading-tight">Satu lokasi, enam poli</b>
-              <p className="text-[13px] text-teks-pudar">Rawat jalan tanpa rujukan antarcabang.</p>
+              <b className="block text-[22px] leading-tight">Satu lokasi, {jumlahPoli} poli</b>
+               <p className="mt-3 text-[13px] leading-relaxed text-teks-pudar">Rawat jalan tanpa rujukan antarcabang. </p>
             </div>
             <ClinicArt className="absolute -right-8 -bottom-10 w-[78%]" />
           </div>

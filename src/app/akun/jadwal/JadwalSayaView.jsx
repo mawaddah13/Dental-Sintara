@@ -6,10 +6,11 @@ import { FiArrowLeft, FiArrowRight, FiCalendar, FiCheckCircle, FiClock, FiCredit
 import { TombolBatal } from '@/components/Actions';
 import DataTable from '@/components/DataTable';
 import Modal from '@/components/Modal';
+import Pilihan from '@/components/Pilihan';
 import Stepper from '@/components/Stepper';
 import FilterBar from '@/components/FilterBar';
-import { Badge, Button, Card, CardHead, Empty, Field, NomorAntrean, PageHeader, StatusKunjungan, StatusVerifikasi, cn } from '@/components/ui';
-import { CATATAN_KEDATANGAN, CATATAN_NIK, SPESIALISASI, STATUS_KUNJUNGAN } from '@/lib/konstanta';
+import { Badge, Button, Card, CardHead, Empty, Field, NomorAntrean, PageHeader, StatusKunjungan, cn } from '@/components/ui';
+import { CATATAN_KEDATANGAN, CATATAN_NIK, OPSI_JK, STATUS_KUNJUNGAN } from '@/lib/konstanta';
 import { URUTAN } from '@/data/navigasi';
 import { apiKunjungan, useSesiJadwal } from '@/lib/browser/api';
 import { useForm } from '@/lib/browser/aksi';
@@ -94,11 +95,10 @@ const IKON_CATATAN = [FiClock, FiHash, FiCreditCard];
 
 /**
  * catatan kedatangan & registrasi ulang (sama persis di tiket setelah booking dan di detail janji temu).
- * pengingat membawa ktp/kk disembunyikan bila identitas pasien sudah diverifikasi.
+ * ktp/kk selalu dibawa karena resepsionis mencocokkan biodata setiap pasien tiba
  */
-function CatatanKedatangan({ terverifikasi }) {
-  let daftar = CATATAN_KEDATANGAN;
-  if (terverifikasi) daftar = CATATAN_KEDATANGAN.slice(0, 2);
+function CatatanKedatangan() {
+  const daftar = CATATAN_KEDATANGAN;
   return (
     <div className="rounded-2xl border border-biru/25 bg-biru/6 p-4 text-navy">
       <div className="mb-2.5 flex items-center gap-2 text-sm font-bold">
@@ -158,7 +158,7 @@ function IsiTiket({ tiket }) {
           </div>
         </dl>
       </div>
-      {STATUS_BELUM_DATANG.includes(tiket.status_kunjungan) && <CatatanKedatangan terverifikasi={tiket.status_verifikasi === 'TERVERIFIKASI'} />}
+      {STATUS_BELUM_DATANG.includes(tiket.status_kunjungan) && <CatatanKedatangan />}
     </div>
   );
 }
@@ -221,9 +221,6 @@ function BiodataTerkunci({ biodata }) {
   ];
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <div className="flex items-center gap-2 text-[13px] text-teks-pudar sm:col-span-2">
-        Status identitas: <StatusVerifikasi status={biodata.status_verifikasi} />
-      </div>
       {isi.map(([label, nilai, kelas]) => (
         <Field key={label} label={label} className={kelas}>
           <input className="input cursor-not-allowed bg-navy/5 text-teks-sedang" value={nilai} readOnly tabIndex={-1} />
@@ -253,13 +250,7 @@ function BiodataIsian({ errors, untukOrangLain }) {
         <input name="tgl_lahir" type="date" className="input" />
       </Field>
       <Field label="Jenis kelamin" error={errors.jenis_kelamin}>
-        <select name="jenis_kelamin" className="input" defaultValue="">
-          <option value="" disabled>
-            Pilih
-          </option>
-          <option value="L">Laki-laki</option>
-          <option value="P">Perempuan</option>
-        </select>
+        <Pilihan name="jenis_kelamin" options={OPSI_JK} aria-label="Jenis kelamin" />
       </Field>
       <Field label="Nomor telepon" error={errors.no_telepon}>
         <input name="no_telepon" type="tel" className="input" placeholder="08xxxxxxxxxx" />
@@ -281,7 +272,7 @@ const LANGKAH_BOOKING = [
   { label: 'Keluhan', field: ['keluhan'] },
 ];
 
-function FormBooking({ dokter, hariIni, dokterAwal, biodata }) {
+function FormBooking({ dokter, poli, hariIni, dokterAwal, biodata }) {
   const awal = dokter.find((d) => d.id === dokterAwal);
   let spesialisasiAwal = '';
   let dokterIdAwal = '';
@@ -389,29 +380,25 @@ function FormBooking({ dokter, hariIni, dokterAwal, biodata }) {
 
       <div className={cn('grid gap-4 sm:grid-cols-2', kelasLangkah(1))}>
         <Field label="Spesialisasi">
-          <select
-            className="input"
+          <Pilihan
             value={spesialisasi}
-            onChange={(e) => {
-              setSpesialisasi(e.target.value);
+            options={[{ value: '', label: 'Semua spesialisasi' }, ...poli.map((sp) => ({ value: sp, label: sp }))]}
+            aria-label="Spesialisasi"
+            onChange={(v) => {
+              setSpesialisasi(v);
               setDokterId('');
             }}
-          >
-            <option value="">Semua spesialisasi</option>
-            {SPESIALISASI.map((sp) => (
-              <option key={sp}>{sp}</option>
-            ))}
-          </select>
+          />
         </Field>
         <Field label="Dokter" error={errors.fk_dokter_id}>
-          <select name="fk_dokter_id" className="input" value={dokterId} onChange={(e) => setDokterId(e.target.value)}>
-            <option value="">Pilih dokter</option>
-            {pilihanDokter.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.nama_dokter}
-              </option>
-            ))}
-          </select>
+          <Pilihan
+            name="fk_dokter_id"
+            value={dokterId}
+            onChange={setDokterId}
+            placeholder="Pilih dokter"
+            aria-label="Dokter"
+            options={pilihanDokter.map((d) => ({ value: String(d.id), label: d.nama_dokter }))}
+          />
         </Field>
         <Field label="Tanggal kunjungan" error={errors.tanggal_kunjungan} hint={petunjukTanggal} className="sm:col-span-2">
           <input
@@ -510,14 +497,14 @@ function KunjunganAktif({ k, index, onLihat }) {
   );
 }
 
-export default function JadwalSayaView({ filter, hariIni, dokterAwal, biodata, dokter, aktif, riwayat }) {
+export default function JadwalSayaView({ filter, hariIni, dokterAwal, biodata, dokter = [], poli = [], aktif = [], riwayat = [] }) {
   const [tiketDilihat, setTiketDilihat] = useState(null);
   return (
     <>
       <PageHeader title="Janji temu saya" subtitle="Ajukan booking untuk diri sendiri atau keluarga, pantau nomor antrean, dan batalkan paling lambat 24 jam sebelum jadwal." />
 
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-        <FormBooking dokter={dokter} hariIni={hariIni} dokterAwal={dokterAwal} biodata={biodata} />
+        <FormBooking dokter={dokter} poli={poli} hariIni={hariIni} dokterAwal={dokterAwal} biodata={biodata} />
         <Card>
           <CardHead title="Kunjungan aktif" subtitle={`${aktif.length} kunjungan berjalan`} />
           {aktif.length === 0 && <Empty icon={<FiCalendar size={34} />}>Belum ada kunjungan aktif. Ajukan booking lewat formulir.</Empty>}

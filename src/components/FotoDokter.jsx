@@ -1,13 +1,14 @@
 'use client';
 
-// foto dokter dari public/images/dokter. selama file belum ada, tampil inisial nama
+// foto dokter sesuai path yang tersimpan di database (kolom dokter.foto).
+// bila dokter belum punya foto atau file tidak ditemukan, tampil inisial nama
 import { useEffect, useRef, useState } from 'react';
 import { cn } from './ui';
 import { inisial } from '@/lib/format';
 
 /** foto potret dokter. ukuran & sudut diatur lewat class_name (bawaan potret 3:4) */
 export default function FotoDokter({ src, nama, className = 'aspect-[3/4] rounded-2xl' }) {
-  const [gagal, setGagal] = useState(false);
+  const [gagal, setGagal] = useState(!src);
   const gambar = useRef(null);
 
   // gambar bisa saja sudah gagal dimuat sebelum react aktif di browser, jadi dicek sekali lagi

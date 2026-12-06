@@ -7,11 +7,12 @@ import { FiArrowLeft, FiArrowRight } from 'react-icons/fi';
 import { loginAction, registerAction } from '@/app/action/auth';
 import Logo from '@/components/Logo';
 import PasswordInput from '@/components/PasswordInput';
+import Pilihan from '@/components/Pilihan';
 import Stepper from '@/components/Stepper';
 import { Button, Field, cn } from '@/components/ui';
 import { useForm } from '@/lib/browser/aksi';
 import { ATURAN } from '@/lib/validasi';
-import { CATATAN_NIK } from '@/lib/konstanta';
+import { CATATAN_NIK, OPSI_JK } from '@/lib/konstanta';
 
 // pemilik akun minimal 17 tahun, jadi aturan tanggal lahir pasien biasa ditimpa
 const ATURAN_DAFTAR = { ...ATURAN.daftar, ...ATURAN.pasien, ...ATURAN.pemilikAkun };
@@ -95,13 +96,7 @@ function FormDaftar() {
           <input name="tgl_lahir" type="date" className="input" />
         </Field>
         <Field label="Jenis kelamin" error={errors.jenis_kelamin}>
-          <select name="jenis_kelamin" className="input" defaultValue="">
-            <option value="" disabled>
-              Pilih
-            </option>
-            <option value="L">Laki-laki</option>
-            <option value="P">Perempuan</option>
-          </select>
+          <Pilihan name="jenis_kelamin" options={OPSI_JK} aria-label="Jenis kelamin" />
         </Field>
         <Field label="Nomor telepon" error={errors.no_telepon} className="sm:col-span-2">
           <input name="no_telepon" type="tel" className="input" placeholder="08xxxxxxxxxx" />

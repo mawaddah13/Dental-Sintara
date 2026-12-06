@@ -24,22 +24,33 @@ INSERT INTO users (nama_lengkap, email, password_hash, role) VALUES
   ('Asa Wong', 'asawong@gmail.com', '$2a$10$1jC8g57E6xPZO6wAVBvQJ.YxuwYjp9GqeEIjOQyzlLI/9JINGiN8C', 'pasien'),
   ('Ayu Carmenita', 'ayucarmenita@gmail.com', '$2a$10$1jC8g57E6xPZO6wAVBvQJ.YxuwYjp9GqeEIjOQyzlLI/9JINGiN8C', 'pasien');
 
--- profil dokter
-INSERT INTO dokter (fk_user_id, kode_dokter, nama_dokter, spesialisasi, no_telepon)
-SELECT u.id, d.kode, u.nama_lengkap, d.spesialisasi, d.telp
+-- master poli (urutan = urutan kartu di landing page)
+INSERT INTO poli (nama_poli, deskripsi, ikon) VALUES
+  ('Estetika Gigi', 'Veneer dan in-office bleaching untuk memperbaiki warna serta bentuk gigi depan.', 'sun'),
+  ('Bedah Mulut', 'Odontektomi gigi bungsu impaksi dan bedah minor, cukup rawat jalan.', 'scissors'),
+  ('Gigi Umum', 'Pemeriksaan rutin, scaling, dan pencabutan.', 'tooth'),
+  ('Konservasi Gigi', 'Tambalan dan perawatan saluran akar untuk menyelamatkan gigi.', 'teeth'),
+  ('Ortodonti', 'Pemasangan behel dan kontrol berkala.', 'teethOpen'),
+  ('Kedokteran Gigi Anak', 'Perawatan gigi susu, fluor, dan sealant dengan pendekatan ramah anak.', 'child');
+
+-- profil dokter. foto = path di folder public (file foto lama tetap di public/images/dokter)
+INSERT INTO dokter (fk_user_id, kode_dokter, nama_dokter, fk_poli_id, no_telepon, foto)
+SELECT u.id, d.kode, u.nama_lengkap, p.id, d.telp, d.foto
 FROM (VALUES
-  ('drg.hanni@dentalsintara.id', 'DOK-DS-01', 'Gigi Umum', '081234560001'),
-  ('drg.rasyida@dentalsintara.id', 'DOK-DS-02', 'Konservasi Gigi', '081234560002'),
-  ('drg.teguh@dentalsintara.id', 'DOK-DS-03', 'Ortodonti', '081234560003'),
-  ('drg.aura@dentalsintara.id', 'DOK-DS-04', 'Estetika Gigi', '081234560004'),
-  ('drg.aliyah@dentalsintara.id', 'DOK-DS-05', 'Bedah Mulut', '081234560005'),
-  ('drg.serena@dentalsintara.id', 'DOK-DS-06', 'Gigi Umum', '081234560006'),
-  ('drg.rasya@dentalsintara.id', 'DOK-DS-07', 'Gigi Umum', '081234560007'),
-  ('drg.joenathan@dentalsintara.id', 'DOK-DS-08', 'Konservasi Gigi', '081234560008'),
-  ('drg.ludwig@dentalsintara.id', 'DOK-DS-09', 'Ortodonti', '081234560009'),
-  ('drg.daia@dentalsintara.id', 'DOK-DS-10', 'Kedokteran Gigi Anak', '081234560010')
-) AS d(email, kode, spesialisasi, telp)
-JOIN users u ON u.email = d.email;
+  ('drg.hanni@dentalsintara.id', 'DOK-DS-01', 'Gigi Umum', '081234560001', '/images/dokter/drghanni.png'),
+  ('drg.rasyida@dentalsintara.id', 'DOK-DS-02', 'Konservasi Gigi', '081234560002', '/images/dokter/drgrasyida.png'),
+  ('drg.teguh@dentalsintara.id', 'DOK-DS-03', 'Ortodonti', '081234560003', '/images/dokter/drgteguh.png'),
+  ('drg.aura@dentalsintara.id', 'DOK-DS-04', 'Estetika Gigi', '081234560004', '/images/dokter/drgaura.png'),
+  ('drg.aliyah@dentalsintara.id', 'DOK-DS-05', 'Bedah Mulut', '081234560005', '/images/dokter/drgaliyah.png'),
+  ('drg.serena@dentalsintara.id', 'DOK-DS-06', 'Gigi Umum', '081234560006', '/images/dokter/drgserena.png'),
+  ('drg.rasya@dentalsintara.id', 'DOK-DS-07', 'Gigi Umum', '081234560007', '/images/dokter/drgrasya.png'),
+  ('drg.joenathan@dentalsintara.id', 'DOK-DS-08', 'Konservasi Gigi', '081234560008', '/images/dokter/drgjoenathan.png'),
+  ('drg.ludwig@dentalsintara.id', 'DOK-DS-09', 'Ortodonti', '081234560009', '/images/dokter/drgludwig.png'),
+  ('drg.daia@dentalsintara.id', 'DOK-DS-10', 'Kedokteran Gigi Anak', '081234560010', '/images/dokter/drgdaia.png')
+) AS d(email, kode, poli, telp, foto)
+JOIN users u ON u.email = d.email
+JOIN poli p ON p.nama_poli = d.poli
+ORDER BY d.kode;
 
 -- profil publik dokter. keahlian & prestasi: satu poin per baris (\n)
 UPDATE dokter d
@@ -92,7 +103,7 @@ WHERE d.kode_dokter = v.kode;
 INSERT INTO pasien (fk_user_id, nik, nama_pasien, tgl_lahir, jenis_kelamin, no_telepon, alamat, riwayat_alergi) VALUES
   ((SELECT id FROM users WHERE email = 'salwalahamuddin@gmail.com'), '7371015203950001', 'Salwa Lahamuddin', '1995-03-12', 'P', '085211110001', 'Jl. Pettarani No. 21, Makassar', 'Amoxicillin (ruam kulit)'),
   ((SELECT id FROM users WHERE email = 'nitaanindya@gmail.com'), '7371014507990002', 'Nita Anindya', '1999-07-05', 'P', '085211110002', 'Jl. Hertasning Blok C2, Makassar', 'Tidak ada'),
-  (NULL, '7371012208880003', 'Andi Saputra', '1988-08-22', 'L', '085211110003', 'Jl. Veteran Selatan No. 9, Makassar', 'Tidak ada'),
+  (NULL, '7371012208880003', 'Choi Jiwoo', '1988-08-22', 'P', '085211110003', 'Jl. Veteran Selatan No. 9, Makassar', 'Tidak ada'),
   ((SELECT id FROM users WHERE email = 'nuraisyahat@gmail.com'), '7371010411900004', 'Nur Aisyah AT', '1990-11-04', 'P', '085211110004', 'Jl. Perintis Kemerdekaan Km. 10, Makassar', 'Ibuprofen (sesak napas)'),
   ((SELECT id FROM users WHERE email = 'geminiaryasatya@gmail.com'), '7371016702870005', 'Gemini Aryasatya', '1987-02-27', 'L', '085211110005', 'Jl. Boulevard No. 45, Makassar', 'Tidak ada'),
   ((SELECT id FROM users WHERE email = 'asawong@gmail.com'), '7371011509010006', 'Asa Wong', '2001-09-15', 'P', '085211110006', 'Jl. Sultan Alauddin No. 120, Makassar', 'Tidak ada'),
@@ -100,15 +111,10 @@ INSERT INTO pasien (fk_user_id, nik, nama_pasien, tgl_lahir, jenis_kelamin, no_t
   (NULL, '7371010101850008', 'Pramoedya Resahara', '1985-01-01', 'P', '085211110008', 'Jl. Urip Sumoharjo No. 17, Makassar', 'Tidak ada'),
   (NULL, '7371014403200009', 'Alya Lahamuddin', '2020-03-04', 'P', '085211110001', 'Jl. Pettarani No. 21, Makassar', 'Tidak ada');
 
--- pasien yang sudah diverifikasi admin (aisyah, gemini, asa, ayu belum)
-UPDATE pasien
-SET status_verifikasi = 'TERVERIFIKASI',
-  fk_diverifikasi_oleh = (SELECT id FROM users WHERE email = 'admin@dentalsintara.id'),
-  diverifikasi_pada = NOW() - INTERVAL '14 days'
-WHERE nik IN ('7371015203950001', '7371014507990002', '7371012208880003', '7371010101850008', '7371014403200009');
-
 -- layanan gigi umum bisa dikerjakan semua dokter, lainnya sesuai spesialisasi
-INSERT INTO layanan_gigi (kode_layanan, nama_layanan, kategori_poli, deskripsi, estimasi_biaya) VALUES
+INSERT INTO layanan_gigi (kode_layanan, nama_layanan, fk_poli_id, deskripsi, estimasi_biaya)
+SELECT v.kode, v.nama, p.id, v.deskripsi, v.biaya
+FROM (VALUES
   ('LYN-01', 'Konsultasi & Pemeriksaan Gigi', 'Gigi Umum', 'Pemeriksaan menyeluruh kondisi gigi dan gusi beserta rencana perawatan.', 100000),
   ('LYN-02', 'Scaling Karang Gigi', 'Gigi Umum', 'Pembersihan karang gigi dengan ultrasonic scaler dan polishing.', 250000),
   ('LYN-03', 'Pencabutan Gigi', 'Gigi Umum', 'Pencabutan gigi sederhana (gigi permanen maupun gigi susu) dengan anestesi lokal.', 300000),
@@ -131,81 +137,84 @@ INSERT INTO layanan_gigi (kode_layanan, nama_layanan, kategori_poli, deskripsi, 
   ('LYN-20', 'Insisi & Drainase Abses', 'Bedah Mulut', 'Tindakan bedah minor untuk mengeluarkan nanah akibat infeksi gigi akut.', 850000),
   ('LYN-21', 'Fissure Sealant Gigi Anak', 'Kedokteran Gigi Anak', 'Pelapisan pelindung pada ceruk gigi geraham anak agar terhindar dari karies.', 250000),
   ('LYN-22', 'Perawatan Saraf Gigi Susu (Pulpektomi)', 'Kedokteran Gigi Anak', 'Perawatan saluran akar khusus gigi susu agar gigi bertahan hingga waktunya tanggal.', 650000),
-  ('LYN-23', 'Space Maintainer Anak', 'Kedokteran Gigi Anak', 'Alat penahan ruang gigi pada anak setelah pencabutan gigi susu dini.', 1200000);
+  ('LYN-23', 'Space Maintainer Anak', 'Kedokteran Gigi Anak', 'Alat penahan ruang gigi pada anak setelah pencabutan gigi susu dini.', 1200000)
+) AS v(kode, nama, poli, deskripsi, biaya)
+JOIN poli p ON p.nama_poli = v.poli
+ORDER BY v.kode;
 
 -- jadwal praktik: satu baris = satu sesi, kuota 2 pasien per sesi
 -- senin-jumat 08-10, 10-12, 12-14, 14-16, 16-18, 18-19 | sabtu 09-11, 11-13, 13-15, 15-17
 INSERT INTO jadwal_layanan (fk_dokter_id, hari_praktik, jam_mulai, jam_selesai, kuota_harian)
 SELECT d.id, j.hari, j.mulai::TIME, j.selesai::TIME, 2
 FROM (VALUES
-  ('DOK-DS-01', 'Senin',  '08:00', '10:00'),
-  ('DOK-DS-01', 'Senin',  '10:00', '12:00'),
+  ('DOK-DS-01', 'Senin', '08:00', '10:00'),
+  ('DOK-DS-01', 'Senin', '10:00', '12:00'),
   ('DOK-DS-01', 'Selasa', '08:00', '10:00'),
   ('DOK-DS-01', 'Selasa', '10:00', '12:00'),
-  ('DOK-DS-01', 'Rabu',   '08:00', '10:00'),
-  ('DOK-DS-01', 'Jumat',  '08:00', '10:00'),
-  ('DOK-DS-01', 'Sabtu',  '09:00', '11:00'),
-  ('DOK-DS-01', 'Sabtu',  '11:00', '13:00'),
+  ('DOK-DS-01', 'Rabu', '08:00', '10:00'),
+  ('DOK-DS-01', 'Jumat', '08:00', '10:00'),
+  ('DOK-DS-01', 'Sabtu', '09:00', '11:00'),
+  ('DOK-DS-01', 'Sabtu', '11:00', '13:00'),
 
-  ('DOK-DS-02', 'Senin',  '12:00', '14:00'),
-  ('DOK-DS-02', 'Senin',  '14:00', '16:00'),
+  ('DOK-DS-02', 'Senin', '12:00', '14:00'),
+  ('DOK-DS-02', 'Senin', '14:00', '16:00'),
   ('DOK-DS-02', 'Selasa', '12:00', '14:00'),
   ('DOK-DS-02', 'Selasa', '14:00', '16:00'),
-  ('DOK-DS-02', 'Kamis',  '12:00', '14:00'),
-  ('DOK-DS-02', 'Kamis',  '14:00', '16:00'),
-  ('DOK-DS-02', 'Jumat',  '14:00', '16:00'),
+  ('DOK-DS-02', 'Kamis', '12:00', '14:00'),
+  ('DOK-DS-02', 'Kamis', '14:00', '16:00'),
+  ('DOK-DS-02', 'Jumat', '14:00', '16:00'),
 
-  ('DOK-DS-03', 'Senin',  '16:00', '18:00'),
-  ('DOK-DS-03', 'Senin',  '18:00', '19:00'),
-  ('DOK-DS-03', 'Rabu',   '16:00', '18:00'),
-  ('DOK-DS-03', 'Kamis',  '16:00', '18:00'),
-  ('DOK-DS-03', 'Kamis',  '18:00', '19:00'),
-  ('DOK-DS-03', 'Sabtu',  '13:00', '15:00'),
-  ('DOK-DS-03', 'Sabtu',  '15:00', '17:00'),
+  ('DOK-DS-03', 'Senin', '16:00', '18:00'),
+  ('DOK-DS-03', 'Senin', '18:00', '19:00'),
+  ('DOK-DS-03', 'Rabu', '16:00', '18:00'),
+  ('DOK-DS-03', 'Kamis', '16:00', '18:00'),
+  ('DOK-DS-03', 'Kamis', '18:00', '19:00'),
+  ('DOK-DS-03', 'Sabtu', '13:00', '15:00'),
+  ('DOK-DS-03', 'Sabtu', '15:00', '17:00'),
 
   ('DOK-DS-04', 'Selasa', '08:00', '10:00'),
   ('DOK-DS-04', 'Selasa', '10:00', '12:00'),
-  ('DOK-DS-04', 'Kamis',  '10:00', '12:00'),
-  ('DOK-DS-04', 'Jumat',  '16:00', '18:00'),
-  ('DOK-DS-04', 'Jumat',  '18:00', '19:00'),
-  ('DOK-DS-04', 'Sabtu',  '09:00', '11:00'),
+  ('DOK-DS-04', 'Kamis', '10:00', '12:00'),
+  ('DOK-DS-04', 'Jumat', '16:00', '18:00'),
+  ('DOK-DS-04', 'Jumat', '18:00', '19:00'),
+  ('DOK-DS-04', 'Sabtu', '09:00', '11:00'),
 
-  ('DOK-DS-05', 'Senin',  '10:00', '12:00'),
-  ('DOK-DS-05', 'Rabu',   '12:00', '14:00'),
-  ('DOK-DS-05', 'Rabu',   '14:00', '16:00'),
-  ('DOK-DS-05', 'Jumat',  '10:00', '12:00'),
-  ('DOK-DS-05', 'Sabtu',  '11:00', '13:00'),
-  ('DOK-DS-05', 'Sabtu',  '13:00', '15:00'),
+  ('DOK-DS-05', 'Senin', '10:00', '12:00'),
+  ('DOK-DS-05', 'Rabu', '12:00', '14:00'),
+  ('DOK-DS-05', 'Rabu', '14:00', '16:00'),
+  ('DOK-DS-05', 'Jumat', '10:00', '12:00'),
+  ('DOK-DS-05', 'Sabtu', '11:00', '13:00'),
+  ('DOK-DS-05', 'Sabtu', '13:00', '15:00'),
 
   ('DOK-DS-06', 'Selasa', '08:00', '10:00'),
-  ('DOK-DS-06', 'Kamis',  '08:00', '10:00'),
-  ('DOK-DS-06', 'Kamis',  '16:00', '18:00'),
-  ('DOK-DS-06', 'Kamis',  '18:00', '19:00'),
-  ('DOK-DS-06', 'Sabtu',  '13:00', '15:00'),
-  ('DOK-DS-06', 'Sabtu',  '15:00', '17:00'),
+  ('DOK-DS-06', 'Kamis', '08:00', '10:00'),
+  ('DOK-DS-06', 'Kamis', '16:00', '18:00'),
+  ('DOK-DS-06', 'Kamis', '18:00', '19:00'),
+  ('DOK-DS-06', 'Sabtu', '13:00', '15:00'),
+  ('DOK-DS-06', 'Sabtu', '15:00', '17:00'),
 
-  ('DOK-DS-07', 'Senin',  '12:00', '14:00'),
-  ('DOK-DS-07', 'Rabu',   '08:00', '10:00'),
-  ('DOK-DS-07', 'Rabu',   '10:00', '12:00'),
-  ('DOK-DS-07', 'Jumat',  '12:00', '14:00'),
-  ('DOK-DS-07', 'Sabtu',  '09:00', '11:00'),
+  ('DOK-DS-07', 'Senin', '12:00', '14:00'),
+  ('DOK-DS-07', 'Rabu', '08:00', '10:00'),
+  ('DOK-DS-07', 'Rabu', '10:00', '12:00'),
+  ('DOK-DS-07', 'Jumat', '12:00', '14:00'),
+  ('DOK-DS-07', 'Sabtu', '09:00', '11:00'),
 
   ('DOK-DS-08', 'Selasa', '14:00', '16:00'),
   ('DOK-DS-08', 'Selasa', '16:00', '18:00'),
-  ('DOK-DS-08', 'Kamis',  '08:00', '10:00'),
-  ('DOK-DS-08', 'Kamis',  '10:00', '12:00'),
-  ('DOK-DS-08', 'Jumat',  '14:00', '16:00'),
+  ('DOK-DS-08', 'Kamis', '08:00', '10:00'),
+  ('DOK-DS-08', 'Kamis', '10:00', '12:00'),
+  ('DOK-DS-08', 'Jumat', '14:00', '16:00'),
 
-  ('DOK-DS-09', 'Rabu',   '16:00', '18:00'),
-  ('DOK-DS-09', 'Rabu',   '18:00', '19:00'),
-  ('DOK-DS-09', 'Jumat',  '16:00', '18:00'),
-  ('DOK-DS-09', 'Jumat',  '18:00', '19:00'),
+  ('DOK-DS-09', 'Rabu', '16:00', '18:00'),
+  ('DOK-DS-09', 'Rabu', '18:00', '19:00'),
+  ('DOK-DS-09', 'Jumat', '16:00', '18:00'),
+  ('DOK-DS-09', 'Jumat', '18:00', '19:00'),
 
-  ('DOK-DS-10', 'Senin',  '14:00', '16:00'),
-  ('DOK-DS-10', 'Rabu',   '14:00', '16:00'),
-  ('DOK-DS-10', 'Kamis',  '14:00', '16:00'),
-  ('DOK-DS-10', 'Sabtu',  '09:00', '11:00'),
-  ('DOK-DS-10', 'Sabtu',  '11:00', '13:00')
+  ('DOK-DS-10', 'Senin', '14:00', '16:00'),
+  ('DOK-DS-10', 'Rabu', '14:00', '16:00'),
+  ('DOK-DS-10', 'Kamis', '14:00', '16:00'),
+  ('DOK-DS-10', 'Sabtu', '09:00', '11:00'),
+  ('DOK-DS-10', 'Sabtu', '11:00', '13:00')
 ) AS j(kode, hari, mulai, selesai)
 JOIN dokter d ON d.kode_dokter = j.kode;
 

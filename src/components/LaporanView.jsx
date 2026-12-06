@@ -1,8 +1,8 @@
 // tampilan laporan ringkasan (admin & resepsionis). data & tautan kartu disiapkan oleh page.js
 import Form from 'next/form';
 import { FiActivity, FiCalendar, FiDollarSign, FiRotateCcw, FiUsers } from 'react-icons/fi';
-import { Badge, Button, Card, CardHead, Empty, Kpi, KpiRow } from './ui';
-import { rupiah, tanggal } from '@/lib/format';
+import { Badge, Button, Card, CardHead, Empty, Kpi, KpiRow, cn } from './ui';
+import { hariDari, rupiah, tanggal, tanggalHariSingkat } from '@/lib/format';
 
 function teksBiasa(v) {
   return v;
@@ -44,8 +44,50 @@ function GrafikHarian({ harian }) {
   );
 }
 
+/** rekap penjualan obat per hari selama 6 hari operasional (senin - sabtu) */
+function RekapObatPekan({ rows }) {
+  const maks = Math.max(1, ...rows.map((h) => Number(h.omzet)));
+  const total = rows.reduce((n, h) => n + Number(h.omzet), 0);
+  const totalTrx = rows.reduce((n, h) => n + h.transaksi, 0);
+  const totalQty = rows.reduce((n, h) => n + h.qty, 0);
+  return (
+    <div className="grid gap-2.5">
+      {rows.map((h) => (
+        <div key={h.tanggal} className="grid grid-cols-[92px_minmax(0,1fr)_auto] items-center gap-3 text-[13px]">
+          <span className="leading-tight">
+            <b className="block font-semibold text-navy">{hariDari(h.tanggal)}</b>
+            <span className="text-[11px] text-teks-pudar">{tanggal(h.tanggal)}</span>
+          </span>
+          <div className="h-2.5 overflow-hidden rounded-full bg-navy/6">
+            <div className="h-full rounded-full bg-gradient-to-r from-biru to-toska" style={{ width: `${(Number(h.omzet) / maks) * 100}%` }} />
+          </div>
+          <span className="text-right leading-tight whitespace-nowrap">
+            <b className={cn('block', Number(h.omzet) === 0 && 'font-medium text-teks-pudar')}>{rupiah(h.omzet)}</b>
+            <span className="text-[11px] text-teks-pudar">
+              {h.transaksi} transaksi, {h.qty} item
+            </span>
+          </span>
+        </div>
+      ))}
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-navy/8 pt-3 text-[13px]">
+        <span className="text-teks-sedang">
+          Total 6 hari: {totalTrx} transaksi, {totalQty} item
+        </span>
+        <b className="text-base">{rupiah(total)}</b>
+      </div>
+    </div>
+  );
+}
+
 export default function LaporanView({ basePath, periode, data, tautan }) {
-  const { ringkasan: r, perDokter, perLayanan, penjualanObat, harian, stokMenipis } = data;
+  const { ringkasan: r, perDokter, perLayanan, penjualanObat, harian, stokMenipis, rekapObatPekan = [] } = data;
+  let rentangPekan = '';
+  if (rekapObatPekan.length > 0) {
+    rentangPekan = `${tanggalHariSingkat(rekapObatPekan[0].tanggal)} – ${tanggalHariSingkat(rekapObatPekan[rekapObatPekan.length - 1].tanggal)}`;
+  }
+  // tombol pekan ini disorot bila periode yang tampil memang pekan berjalan
+  let varianPekan = 'kaca';
+  if (periode.pekanIni && periode.dari === periode.pekanIni.dari && periode.sampai === periode.pekanIni.sampai) varianPekan = 'lembut';
   return (
     <>
       <Card className="mb-5 p-4 md:p-4">
@@ -58,11 +100,20 @@ export default function LaporanView({ basePath, periode, data, tautan }) {
             <span className="text-[13px] font-semibold text-teks-sedang">Sampai</span>
             <input type="date" name="sampai" defaultValue={periode.sampai} className="input" />
           </label>
-          <div className="col-span-2 flex gap-2 lg:shrink-0">
-            <Button type="submit" className="flex-1 lg:flex-none">
+          <div className="col-span-2 grid grid-cols-2 gap-2 lg:flex lg:shrink-0">
+            <Button type="submit" className="col-span-2 lg:flex-none">
               Terapkan
             </Button>
-            <Button href={basePath} variant="kaca" className="flex-1 lg:flex-none">
+            {periode.pekanIni && (
+              <Button
+                href={`${basePath}?dari=${periode.pekanIni.dari}&sampai=${periode.pekanIni.sampai}`}
+                variant={varianPekan}
+                className="min-w-0 lg:flex-none"
+              >
+                <FiCalendar /> Pekan ini
+              </Button>
+            )}
+            <Button href={basePath} variant="kaca" className="min-w-0 lg:flex-none">
               <FiRotateCcw /> Bulan ini
             </Button>
           </div>
@@ -90,10 +141,18 @@ export default function LaporanView({ basePath, periode, data, tautan }) {
           <Batang rows={perLayanan} label={(l) => l.nama_layanan} value="total" />
         </Card>
         <Card id="penjualan-obat" className="scroll-mt-6">
-          <CardHead title="Penjualan obat" subtitle="Transaksi berstatus selesai." />
+          <CardHead title="Penjualan obat" subtitle="Transaksi berstatus selesai, obat yang ditolak tidak dihitung." />
           <Batang rows={penjualanObat} label={(o) => `${o.nama_obat} (${o.qty})`} value="omzet" format={rupiah} />
         </Card>
       </div>
+
+      <Card id="rekap-obat-pekan" className="mt-5 scroll-mt-6">
+        <CardHead
+          title="Rekap penjualan obat mingguan"
+          subtitle={`6 hari operasional: ${rentangPekan}. Mengikuti pekan dari tanggal akhir periode.`}
+        />
+        <RekapObatPekan rows={rekapObatPekan} />
+      </Card>
 
       <Card className="mt-5">
         <CardHead title="Stok menipis & habis" subtitle="Obat aktif dengan stok 10 atau kurang." />

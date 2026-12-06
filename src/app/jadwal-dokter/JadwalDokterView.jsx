@@ -3,12 +3,12 @@ import { FiUserX } from 'react-icons/fi';
 import DaftarDokter from '@/components/DaftarDokter';
 import FilterBar from '@/components/FilterBar';
 import { Card, Empty } from '@/components/ui';
-import { HARI, SPESIALISASI } from '@/lib/konstanta';
+import { HARI } from '@/lib/konstanta';
 import { URUTAN } from '@/data/navigasi';
 
 const opsi = (list) => list.map((v) => ({ value: v, label: v }));
 
-export default function JadwalDokterView({ filter, dokter }) {
+export default function JadwalDokterView({ filter, poli = [], dokter = [] }) {
   return (
     <div className="mx-auto max-w-[1200px] px-5">
       <header className="pt-12 pb-7">
@@ -24,7 +24,7 @@ export default function JadwalDokterView({ filter, dokter }) {
           values={filter}
           fields={[
             { name: 'q', label: 'Nama dokter', type: 'search', placeholder: 'Ketik nama dokter' },
-            { name: 'spesialisasi', label: 'Spesialisasi', type: 'select', all: 'Semua spesialisasi', options: opsi(SPESIALISASI) },
+            { name: 'spesialisasi', label: 'Spesialisasi', type: 'select', all: 'Semua spesialisasi', options: opsi(poli) },
             { name: 'hari', label: 'Hari praktik', type: 'select', all: 'Semua hari', options: opsi(HARI) },
             { name: 'urut', label: 'Urutkan', type: 'select', all: false, options: URUTAN.dokter },
           ]}

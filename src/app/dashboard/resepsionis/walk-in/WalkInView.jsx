@@ -4,10 +4,12 @@
 import { useState } from 'react';
 import { FiAlertTriangle, FiSearch, FiUserCheck } from 'react-icons/fi';
 import { daftarWalkInAction } from '@/app/action/resepsionis';
+import Pilihan from '@/components/Pilihan';
 import { Button, Card, CardHead, Field, KuotaText, PageHeader, cn } from '@/components/ui';
 import { useCariPasien } from '@/lib/browser/api';
 import { useForm } from '@/lib/browser/aksi';
 import { ATURAN } from '@/lib/validasi';
+import { OPSI_JK } from '@/lib/konstanta';
 import { jam, tanggal, tanggalHari } from '@/lib/format';
 
 const ATURAN_SESI = { fk_jadwal_id: { label: 'Sesi dokter', wajib: true }, ...ATURAN.keluhan };
@@ -88,13 +90,7 @@ function IsianPasienBaru({ errors }) {
         <input name="tgl_lahir" type="date" className="input" />
       </Field>
       <Field label="Jenis kelamin" error={errors.jenis_kelamin}>
-        <select name="jenis_kelamin" className="input" defaultValue="">
-          <option value="" disabled>
-            Pilih
-          </option>
-          <option value="L">Laki-laki</option>
-          <option value="P">Perempuan</option>
-        </select>
+        <Pilihan name="jenis_kelamin" options={OPSI_JK} aria-label="Jenis kelamin" />
       </Field>
       <Field label="Nomor telepon" error={errors.no_telepon}>
         <input name="no_telepon" className="input" placeholder="08xxxxxxxxxx" />

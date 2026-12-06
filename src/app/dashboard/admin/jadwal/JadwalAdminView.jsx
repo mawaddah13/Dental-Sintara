@@ -1,6 +1,7 @@
 'use client';
 
-// tampilan manajemen jadwal praktik
+// tampilan manajemen jadwal praktik. jadwal berlaku rutin setiap pekan (senin - sabtu);
+// jadwal yang dinonaktifkan hanya libur pada tanggal terdekatnya lalu aktif kembali pekan berikutnya
 import { useState } from 'react';
 import { FiPlus } from 'react-icons/fi';
 import { hapusJadwalAction, simpanJadwalAction } from '@/app/action/admin';
@@ -8,13 +9,33 @@ import { TombolHapus, TombolUbah } from '@/components/Actions';
 import Modal from '@/components/Modal';
 import DataTable from '@/components/DataTable';
 import FilterBar from '@/components/FilterBar';
+import Pilihan from '@/components/Pilihan';
 import { Button, Card, Field, PageHeader, StatusAktif, cn } from '@/components/ui';
 import { HARI, KUOTA_SESI, labelSesi, sesiUntukHari } from '@/lib/konstanta';
 import { useForm } from '@/lib/browser/aksi';
 import { URUTAN } from '@/data/navigasi';
-import { jam } from '@/lib/format';
+import { jam, tanggal, tanggalHariSingkat } from '@/lib/format';
 
 const OPSI_HARI = HARI.map((h) => ({ value: h, label: h }));
+const OPSI_STATUS = [
+  { value: 'aktif', label: 'Aktif' },
+  { value: 'nonaktif', label: 'Nonaktif (libur sepekan)' },
+];
+
+/** badge status + keterangan tanggal libur untuk jadwal yang dinonaktifkan sepekan */
+function StatusJadwal({ j }) {
+  if (j.status_jadwal === 'aktif') return <StatusAktif aktif />;
+  return (
+    <span className="grid justify-items-start gap-1">
+      <StatusAktif aktif={false} />
+      {j.nonaktif_tanggal && (
+        <small className="max-w-[210px] text-[11px] leading-snug text-teks-pudar">
+          Libur pada {tanggal(j.nonaktif_tanggal)} (otomatis aktif kembali minggu depan)
+        </small>
+      )}
+    </span>
+  );
+}
 
 const ATURAN_JADWAL = {
   fk_dokter_id: { label: 'Dokter', wajib: true },
@@ -44,7 +65,7 @@ function sesiTerisi(sesi, terpakai) {
 }
 
 /** form tambah/ubah jadwal. pilihan sesi mengikuti hari, sesi yang bentrok tidak bisa dipilih */
-function FormJadwal({ data, filterDokter, opsiDokter, jadwalAktif, onClose }) {
+function FormJadwal({ data, filterDokter, opsiDokter, jadwalAktif, tanggalTerdekat = {}, onClose }) {
   let dokterAwal = '';
   let hariAwal = '';
   let sesiAwal = '';
@@ -61,6 +82,7 @@ function FormJadwal({ data, filterDokter, opsiDokter, jadwalAktif, onClose }) {
   const [dokterId, setDokterId] = useState(dokterAwal);
   const [hari, setHari] = useState(hariAwal);
   const [sesi, setSesi] = useState(sesiAwal);
+  const [status, setStatus] = useState(statusAwal);
   const { errors, kirimForm, saatDiubah, sedangProses } = useForm({
     aturan: ATURAN_JADWAL,
     kirim: (isian, formData) => simpanJadwalAction(formData),
@@ -85,55 +107,50 @@ function FormJadwal({ data, filterDokter, opsiDokter, jadwalAktif, onClose }) {
   if (dokterId && hari === 'Sabtu') petunjukSesi = 'Sabtu buka 09.00 - 17.00, dibagi 4 sesi @ 2 jam.';
   if (dokterId && hari && hari !== 'Sabtu') petunjukSesi = 'Senin - Jumat buka 08.00 - 19.00, sesi terakhir 1 jam.';
 
+  // keterangan tanggal terdekat sesuai hari yang dipilih, contoh "berlaku setiap hari senin, terdekat: 7 des 2026"
+  let infoHari = 'Jadwal berlaku rutin setiap pekan pada hari yang dipilih.';
+  if (hari && tanggalTerdekat[hari]) infoHari = `Berlaku setiap hari ${hari}, terdekat: ${tanggal(tanggalTerdekat[hari])}`;
+  let infoStatus = 'Jadwal dapat dipesan pasien setiap pekan.';
+  if (status === 'nonaktif' && data && data.nonaktif_tanggal && data.hari_praktik === hari) {
+    infoStatus = `Libur pada ${tanggal(data.nonaktif_tanggal)}, otomatis aktif kembali minggu depan.`;
+  } else if (status === 'nonaktif' && hari && tanggalTerdekat[hari]) {
+    infoStatus = `Hanya libur pada ${tanggal(tanggalTerdekat[hari])}, otomatis aktif kembali minggu depan.`;
+  } else if (status === 'nonaktif') {
+    infoStatus = 'Hanya libur pada hari praktik terdekat, lalu aktif kembali minggu depan.';
+  }
+
   return (
     <form onSubmit={kirimForm} onChange={saatDiubah} noValidate>
       {data && <input type="hidden" name="id" value={data.id} />}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Dokter" error={errors.fk_dokter_id} className="sm:col-span-2">
-          <select
+          <Pilihan
             name="fk_dokter_id"
-            className="input"
             value={dokterId}
-            onChange={(e) => {
-              setDokterId(e.target.value);
-              sesuaikanSesi(e.target.value, hari);
+            options={opsiDokter}
+            placeholder="Pilih dokter"
+            aria-label="Dokter"
+            onChange={(v) => {
+              setDokterId(v);
+              sesuaikanSesi(v, hari);
             }}
-          >
-            <option value="" disabled>
-              Pilih dokter
-            </option>
-            {opsiDokter.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+          />
         </Field>
-        <Field label="Hari praktik" error={errors.hari_praktik}>
-          <select
+        <Field label="Hari praktik" error={errors.hari_praktik} hint={infoHari}>
+          <Pilihan
             name="hari_praktik"
-            className="input"
             value={hari}
-            onChange={(e) => {
-              setHari(e.target.value);
-              sesuaikanSesi(dokterId, e.target.value);
+            options={OPSI_HARI}
+            placeholder="Pilih hari"
+            aria-label="Hari praktik"
+            onChange={(v) => {
+              setHari(v);
+              sesuaikanSesi(dokterId, v);
             }}
-          >
-            <option value="" disabled>
-              Pilih hari
-            </option>
-            {OPSI_HARI.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+          />
         </Field>
-        <Field label="Status jadwal" error={errors.status_jadwal}>
-          <select name="status_jadwal" className="input" defaultValue={statusAwal}>
-            <option value="aktif">Aktif</option>
-            <option value="nonaktif">Nonaktif</option>
-          </select>
+        <Field label="Status jadwal" error={errors.status_jadwal} hint={infoStatus}>
+          <Pilihan name="status_jadwal" value={status} onChange={setStatus} options={OPSI_STATUS} aria-label="Status jadwal" />
         </Field>
 
         <div className="grid gap-2 sm:col-span-2">
@@ -186,24 +203,35 @@ function FormJadwal({ data, filterDokter, opsiDokter, jadwalAktif, onClose }) {
   );
 }
 
-function ModalJadwal({ modal, opsiDokter, jadwalAktif, filterDokter, onClose }) {
+function ModalJadwal({ modal, opsiDokter, jadwalAktif, filterDokter, tanggalTerdekat = {}, onClose }) {
   if (!modal) return null;
   let judul = 'Tambah jadwal praktik';
   if (modal.data) judul = 'Ubah jadwal praktik';
   return (
     <Modal open onClose={onClose} title={judul} subtitle="Jam praktik mengikuti sesi tetap klinik, tidak bisa diisi bebas.">
-      <FormJadwal data={modal.data} filterDokter={filterDokter} opsiDokter={opsiDokter} jadwalAktif={jadwalAktif} onClose={onClose} />
+      <FormJadwal
+        data={modal.data}
+        filterDokter={filterDokter}
+        opsiDokter={opsiDokter}
+        jadwalAktif={jadwalAktif}
+        tanggalTerdekat={tanggalTerdekat}
+        onClose={onClose}
+      />
     </Modal>
   );
 }
 
-export default function JadwalAdminView({ filter, jadwal, jadwalAktif, dokter }) {
+export default function JadwalAdminView({ filter, jadwal, jadwalAktif, dokter, pekanAktif = {}, tanggalTerdekat = {} }) {
   const [modal, setModal] = useState(null);
   const opsiDokter = dokter.map((d) => ({ value: String(d.id), label: `${d.nama_dokter} (${d.spesialisasi})` }));
+  let infoPekan = 'Jadwal rutin mingguan';
+  if (pekanAktif.senin && pekanAktif.sabtu) {
+    infoPekan = `Jadwal rutin mingguan · Pekan aktif: ${tanggalHariSingkat(pekanAktif.senin)} – ${tanggalHariSingkat(pekanAktif.sabtu)}`;
+  }
 
   return (
     <>
-      <PageHeader title="Jadwal layanan dokter" subtitle="Satu baris jadwal = satu sesi praktik dengan kuota 2 pasien. Sesi aktif satu dokter tidak boleh bertumpuk pada hari yang sama.">
+      <PageHeader title="Jadwal layanan dokter" subtitle={infoPekan}>
         <Button onClick={() => setModal({})}>
           <FiPlus /> Tambah jadwal
         </Button>
@@ -236,12 +264,12 @@ export default function JadwalAdminView({ filter, jadwal, jadwalAktif, dokter })
             avatar: j.nama_dokter,
             cells: {
               dokter: j.nama_dokter,
-              spes: `${j.spesialisasi}, ${j.hari_praktik}`,
+              spes: j.spesialisasi,
               hari: j.hari_praktik,
               jam: `${jam(j.jam_mulai)} - ${jam(j.jam_selesai)}`,
               kuota: `${j.kuota_harian} pasien/sesi`,
               dipakai: `${j.dipakai} kunjungan`,
-              status: <StatusAktif aktif={j.status_jadwal === 'aktif'} />,
+              status: <StatusJadwal j={j} />,
               aksi: (
                 <>
                   <TombolUbah onClick={() => setModal({ data: j })} />
@@ -252,7 +280,14 @@ export default function JadwalAdminView({ filter, jadwal, jadwalAktif, dokter })
           }))}
         />
       </Card>
-      <ModalJadwal modal={modal} opsiDokter={opsiDokter} jadwalAktif={jadwalAktif} filterDokter={filter.dokter} onClose={() => setModal(null)} />
+      <ModalJadwal
+        modal={modal}
+        opsiDokter={opsiDokter}
+        jadwalAktif={jadwalAktif}
+        filterDokter={filter.dokter}
+        tanggalTerdekat={tanggalTerdekat}
+        onClose={() => setModal(null)}
+      />
     </>
   );
 }

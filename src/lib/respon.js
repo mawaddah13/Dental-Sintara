@@ -15,6 +15,11 @@ const PESAN_CONSTRAINT = {
   uq_pasien_rm: 'Nomor rekam medis sudah dipakai.',
   ck_pasien_tgl: 'Tanggal lahir tidak boleh melebihi hari ini.',
   uq_dokter_kode: 'Kode dokter sudah dipakai.',
+  ck_dokter_foto: 'Path foto dokter tidak valid.',
+  uq_poli_nama: 'Nama poli sudah ada.',
+  ck_poli_nama: 'Nama poli wajib diisi.',
+  ck_poli_ikon: 'Ikon poli tidak valid.',
+  ck_jadwal_libur: 'Tanggal libur hanya untuk jadwal yang nonaktif.',
   uq_layanan_kode: 'Kode layanan sudah dipakai.',
   uq_layanan_nama: 'Nama layanan sudah ada.',
   ck_jadwal_sesi: 'Jam praktik harus salah satu sesi tetap sesuai harinya.',
@@ -80,6 +85,15 @@ export async function jalankanAksi(fungsi) {
   } catch (err) {
     return { ok: false, message: terjemahkanError(err).pesan };
   }
+}
+
+/**
+ * isi request api: json biasa, atau multipart/form-data bila mengirim file (mis. foto dokter).
+ * field checkbox pada form-data diubah menjadi boolean */
+export async function bacaIsian(req, fieldCheckbox = []) {
+  const jenis = req.headers.get('content-type') || '';
+  if (jenis.includes('multipart/form-data')) return formKeObjek(await req.formData(), fieldCheckbox);
+  return bacaBody(req);
 }
 
 export async function bacaBody(req) {
