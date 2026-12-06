@@ -33,20 +33,20 @@ INSERT INTO poli (nama_poli, deskripsi, ikon) VALUES
   ('Ortodonti', 'Pemasangan behel dan kontrol berkala.', 'teethOpen'),
   ('Kedokteran Gigi Anak', 'Perawatan gigi susu, fluor, dan sealant dengan pendekatan ramah anak.', 'child');
 
--- profil dokter. foto = path di folder public (file foto lama tetap di public/images/dokter)
+-- profil dokter. foto = path hasil unggah asli lewat form admin, filenya ada di public/uploads/dokter
 INSERT INTO dokter (fk_user_id, kode_dokter, nama_dokter, fk_poli_id, no_telepon, foto)
 SELECT u.id, d.kode, u.nama_lengkap, p.id, d.telp, d.foto
 FROM (VALUES
-  ('drg.hanni@dentalsintara.id', 'DOK-DS-01', 'Gigi Umum', '081234560001', '/images/dokter/drghanni.png'),
-  ('drg.rasyida@dentalsintara.id', 'DOK-DS-02', 'Konservasi Gigi', '081234560002', '/images/dokter/drgrasyida.png'),
-  ('drg.teguh@dentalsintara.id', 'DOK-DS-03', 'Ortodonti', '081234560003', '/images/dokter/drgteguh.png'),
-  ('drg.aura@dentalsintara.id', 'DOK-DS-04', 'Estetika Gigi', '081234560004', '/images/dokter/drgaura.png'),
-  ('drg.aliyah@dentalsintara.id', 'DOK-DS-05', 'Bedah Mulut', '081234560005', '/images/dokter/drgaliyah.png'),
-  ('drg.serena@dentalsintara.id', 'DOK-DS-06', 'Gigi Umum', '081234560006', '/images/dokter/drgserena.png'),
-  ('drg.rasya@dentalsintara.id', 'DOK-DS-07', 'Gigi Umum', '081234560007', '/images/dokter/drgrasya.png'),
-  ('drg.joenathan@dentalsintara.id', 'DOK-DS-08', 'Konservasi Gigi', '081234560008', '/images/dokter/drgjoenathan.png'),
-  ('drg.ludwig@dentalsintara.id', 'DOK-DS-09', 'Ortodonti', '081234560009', '/images/dokter/drgludwig.png'),
-  ('drg.daia@dentalsintara.id', 'DOK-DS-10', 'Kedokteran Gigi Anak', '081234560010', '/images/dokter/drgdaia.png')
+  ('drg.hanni@dentalsintara.id', 'DOK-DS-01', 'Gigi Umum', '081234560001', '/uploads/dokter/dokter-ae24c7a5-0963-49e8-9b0c-7d746bf02299.jpg'),
+  ('drg.rasyida@dentalsintara.id', 'DOK-DS-02', 'Konservasi Gigi', '081234560002', '/uploads/dokter/dokter-08d408cc-cfc3-4f91-9854-0ee9baf9eb66.jpg'),
+  ('drg.teguh@dentalsintara.id', 'DOK-DS-03', 'Ortodonti', '081234560003', '/uploads/dokter/dokter-bd9023e8-4c27-4437-9417-70fa347aa5fa.jpg'),
+  ('drg.aura@dentalsintara.id', 'DOK-DS-04', 'Estetika Gigi', '081234560004', '/uploads/dokter/dokter-1e4f205a-e410-407a-99d9-c407ae04feda.jpg'),
+  ('drg.aliyah@dentalsintara.id', 'DOK-DS-05', 'Bedah Mulut', '081234560005', '/uploads/dokter/dokter-1c0bcaa5-f620-4d8e-a19f-c1d2e17b4bac.jpg'),
+  ('drg.serena@dentalsintara.id', 'DOK-DS-06', 'Gigi Umum', '081234560006', '/uploads/dokter/dokter-b66c9b64-407d-4bbe-a073-30cbd7946d92.png'),
+  ('drg.rasya@dentalsintara.id', 'DOK-DS-07', 'Gigi Umum', '081234560007', '/uploads/dokter/dokter-96b521e5-2ec7-4654-bd8e-36d922d8b886.jpg'),
+  ('drg.joenathan@dentalsintara.id', 'DOK-DS-08', 'Konservasi Gigi', '081234560008', '/uploads/dokter/dokter-2ed15b3e-3685-4004-af61-690af3d83523.png'),
+  ('drg.ludwig@dentalsintara.id', 'DOK-DS-09', 'Ortodonti', '081234560009', '/uploads/dokter/dokter-00ec1f55-3bb1-41fc-8fd4-92cd00c07faa.jpg'),
+  ('drg.daia@dentalsintara.id', 'DOK-DS-10', 'Kedokteran Gigi Anak', '081234560010', '/uploads/dokter/dokter-99533582-dee0-44d8-ac91-f1cd40b7e574.png')
 ) AS d(email, kode, poli, telp, foto)
 JOIN users u ON u.email = d.email
 JOIN poli p ON p.nama_poli = d.poli
