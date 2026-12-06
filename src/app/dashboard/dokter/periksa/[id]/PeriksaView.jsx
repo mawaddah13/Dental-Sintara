@@ -1,9 +1,10 @@
 'use client';
 
 // tampilan pemeriksaan: peringatan alergi, form diagnosa & resep, data & riwayat medis pasien
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { FiAlertTriangle, FiArrowLeft, FiCheckCircle, FiPlus, FiTrash2 } from 'react-icons/fi';
 import { simpanPemeriksaanAction } from '@/app/action/dokter';
+import Modal from '@/components/Modal';
 import Pilihan from '@/components/Pilihan';
 import { AlergiAlert, Button, Card, CardHead, Field, PageHeader, StatusKunjungan, cn } from '@/components/ui';
 import { useForm } from '@/lib/browser/aksi';
@@ -19,6 +20,30 @@ function cekResep(resep) {
   return resep
     .filter((r) => !r.fk_obat_id || !(Number(r.jumlah) >= 1 && Number(r.jumlah) <= 100) || r.dosis.trim().length < 2)
     .map((r) => r.kunci);
+}
+
+/**
+ * konfirmasi saat resep memuat obat yang tercatat sebagai alergi pasien.
+ * data = { alergi, obat, jawab } atau null (tertutup). jawab(true) = resep tetap disimpan.
+ * dirender di lapisan paling luar halaman, bukan di dalam kartu, supaya latarnya menutupi seluruh layar
+ */
+function ModalAlergi({ data, onTutup }) {
+  if (!data) return null;
+  return (
+    <Modal open onClose={() => onTutup(false)} title="Resep memuat obat alergi pasien" subtitle={`Pasien tercatat alergi: ${data.alergi}.`}>
+      <p className="text-sm text-teks-sedang">
+        Resep ini berisi {data.obat}. Lanjutkan hanya bila Anda sudah yakin obat tersebut aman untuk pasien.
+      </p>
+      <div className="mt-6 flex justify-end gap-2">
+        <Button variant="hantu" onClick={() => onTutup(false)}>
+          Periksa ulang resep
+        </Button>
+        <Button variant="bahaya" onClick={() => onTutup(true)}>
+          Tetap simpan
+        </Button>
+      </div>
+    </Modal>
+  );
 }
 
 function BarisResep({ baris, obat, alergi, salah, onUbah, onHapus }) {
@@ -58,9 +83,11 @@ function BarisResep({ baris, obat, alergi, salah, onUbah, onHapus }) {
   );
 }
 
-function FormPemeriksaan({ kunjungan, layanan, obat }) {
+function FormPemeriksaan({ kunjungan, layanan, obat, onKonfirmasiAlergi }) {
   const [resep, setResep] = useState([]);
   const [barisSalah, setBarisSalah] = useState([]);
+  // true setelah dokter memilih tetap simpan pada modal alergi, dipakai sekali pada pengiriman berikutnya
+  const alergiDisetujui = useRef(false);
   const alergi = kunjungan.riwayat_alergi;
   // pilihan layanan dikelompokkan per poli, poli milik dokter tampil paling atas
   const urutanPoli = [kunjungan.spesialisasi];
@@ -80,11 +107,6 @@ function FormPemeriksaan({ kunjungan, layanan, obat }) {
       const salah = cekResep(resep);
       setBarisSalah(salah);
       if (salah.length > 0) return { ok: false, message: 'Ada baris resep yang belum lengkap.' };
-      const berbahaya = resep.map((r) => obat.find((o) => String(o.id) === String(r.fk_obat_id))).filter((o) => o && cocokAlergi(o.nama_obat, alergi));
-      if (berbahaya.length > 0) {
-        const lanjut = window.confirm(`Pasien tercatat alergi: ${alergi}.\nTetap simpan resep berisi ${berbahaya.map((o) => o.nama_obat).join(', ')}?`);
-        if (!lanjut) return { ok: false, message: 'Penyimpanan dibatalkan.' };
-      }
       return simpanPemeriksaanAction({
         ...data,
         fk_kunjungan_id: kunjungan.id,
@@ -92,6 +114,34 @@ function FormPemeriksaan({ kunjungan, layanan, obat }) {
       });
     },
   });
+
+  /** obat pada resep yang bertabrakan dengan riwayat alergi pasien */
+  const obatBerbahaya = () => resep.map((r) => obat.find((o) => String(o.id) === String(r.fk_obat_id))).filter((o) => o && cocokAlergi(o.nama_obat, alergi));
+
+  /**
+   * konfirmasi alergi dijalankan sebelum form dikirim, bukan di dalam proses pengiriman,
+   * supaya modal tetap tampil saat tombol simpan sedang menunggu.
+   * setelah dokter setuju, form dikirim ulang dari fungsi ini
+   */
+  const saatKirim = (e) => {
+    if (alergiDisetujui.current) {
+      alergiDisetujui.current = false;
+      kirimForm(e);
+      return;
+    }
+    const berbahaya = obatBerbahaya();
+    if (berbahaya.length === 0) {
+      kirimForm(e);
+      return;
+    }
+    e.preventDefault();
+    const form = e.currentTarget;
+    onKonfirmasiAlergi(alergi, berbahaya.map((o) => o.nama_obat).join(', ')).then((lanjut) => {
+      if (!lanjut) return;
+      alergiDisetujui.current = true;
+      form.requestSubmit();
+    });
+  };
 
   const ubahBaris = (kunci, field, nilai) => {
     setResep((daftar) => daftar.map((r) => {
@@ -104,7 +154,7 @@ function FormPemeriksaan({ kunjungan, layanan, obat }) {
   if (sedangProses) teksSimpan = 'Menyimpan…';
 
   return (
-    <Card as="form" onSubmit={kirimForm} onChange={saatDiubah} noValidate>
+    <Card as="form" onSubmit={saatKirim} onChange={saatDiubah} noValidate>
       <CardHead title="Hasil pemeriksaan" subtitle="Menyimpan form ini menyelesaikan kunjungan pasien." />
       <div className="grid gap-4">
         <Field label="Layanan / tindakan" error={errors.fk_layanan_id}>
@@ -190,8 +240,15 @@ function namaObatResep(resep) {
 }
 
 export default function PeriksaView({ kunjungan: k, riwayat, hasil, layanan, obat }) {
+  const [konfirmasiAlergi, setKonfirmasiAlergi] = useState(null);
   let jenisKelamin = 'Perempuan';
   if (k.jenis_kelamin === 'L') jenisKelamin = 'Laki-laki';
+  // form menunggu jawaban modal lewat promise, lalu melanjutkan atau membatalkan penyimpanan
+  const tanyaAlergi = (alergi, namaObat) => new Promise((jawab) => setKonfirmasiAlergi({ alergi, obat: namaObat, jawab }));
+  const tutupAlergi = (lanjut) => {
+    if (konfirmasiAlergi) konfirmasiAlergi.jawab(lanjut);
+    setKonfirmasiAlergi(null);
+  };
   return (
     <>
       <PageHeader title={k.nama_pasien} subtitle={`${k.kode_kunjungan}, antrean ${strip(k.nomor_antrean)}, ${tanggalHari(k.tanggal_kunjungan)}`}>
@@ -209,7 +266,7 @@ export default function PeriksaView({ kunjungan: k, riwayat, hasil, layanan, oba
       />
 
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        {k.status_kunjungan === 'diperiksa' && <FormPemeriksaan kunjungan={k} layanan={layanan} obat={obat} />}
+        {k.status_kunjungan === 'diperiksa' && <FormPemeriksaan kunjungan={k} layanan={layanan} obat={obat} onKonfirmasiAlergi={tanyaAlergi} />}
         {k.status_kunjungan !== 'diperiksa' && <HasilPemeriksaan k={k} hasil={hasil} />}
 
         <div className="grid gap-5">
@@ -251,6 +308,9 @@ export default function PeriksaView({ kunjungan: k, riwayat, hasil, layanan, oba
           </Card>
         </div>
       </div>
+
+      {/* modal di lapisan paling luar halaman, bukan di dalam kartu, supaya latarnya menutupi seluruh layar */}
+      <ModalAlergi data={konfirmasiAlergi} onTutup={tutupAlergi} />
     </>
   );
 }
