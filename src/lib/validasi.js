@@ -103,6 +103,25 @@ function duaDigit(n) {
   return String(n).padStart(2, '0');
 }
 
+// isian alergi yang artinya "tidak ada alergi", dibakukan menjadi 'Tidak ada'
+const ALERGI_TIDAK_ADA = ['-', 'tidak', 'tidak ada', 'tidak ada alergi', 'tidak ada alergi obat', 'tidak punya', 'tidak punya alergi', 'tdk ada', 'gak ada', 'ga ada', 'nihil', 'nda ada', 'none', 'n/a'];
+
+/** merapikan isian alergi obat: spasi berlebih dibuang, kosong atau "tidak ada" dibakukan menjadi 'Tidak ada' */
+export function rapikanAlergi(nilai) {
+  const teks = teksDari(nilai).replace(/\s+/g, ' ');
+  if (teks === '' || ALERGI_TIDAK_ADA.includes(teks.toLowerCase().replace(/\.+$/, ''))) return 'Tidak ada';
+  return teks;
+}
+
+/** pesan kesalahan isian alergi obat, null bila valid */
+export function cekAlergi(nilai) {
+  const a = rapikanAlergi(nilai);
+  if (a === 'Tidak ada') return null;
+  if (a.length < 3 || !/\p{L}/u.test(a)) return 'Riwayat alergi harus berisi nama obat atau penjelasan, contoh: Amoxicillin (ruam kulit). Tulis Tidak ada bila tidak punya alergi.';
+  if (a.length > 500) return 'Riwayat alergi maksimal 500 karakter.';
+  return null;
+}
+
 /** tanggal hari ini dikurangi sejumlah tahun, format yyyy-mm-dd (waktu lokal) */
 export function batasUsia(tahun) {
   const d = new Date();
@@ -125,8 +144,9 @@ export function wajibDataPasien(b, { fieldNama = 'nama_pasien', usiaMin = USIA_M
   const tglLahir = wajibTanggal(b.tgl_lahir, 'Tanggal lahir');
   if (tglLahir > batasUsia(0)) throw new ErrorAplikasi('Tanggal lahir tidak boleh melebihi hari ini.');
   if (tglLahir > batasUsia(usiaMin)) throw new ErrorAplikasi(pesanUsia);
-  let alergi = opsiTeks(b.riwayat_alergi, 500);
-  if (!alergi) alergi = 'Tidak ada';
+  const pesanAlergi = cekAlergi(b.riwayat_alergi);
+  if (pesanAlergi) throw new ErrorAplikasi(pesanAlergi);
+  const alergi = rapikanAlergi(b.riwayat_alergi);
   return {
     nama: wajibTeks(b[fieldNama], 'Nama lengkap', { min: 3, maks: 120 }),
     nik: wajibNik(b.nik),
@@ -166,6 +186,10 @@ function cekSatuField(nilai, aturan, semuaData) {
   if (aturan.jenis === 'email' && !POLA_EMAIL.test(v)) return 'Format email belum benar, contoh: nama@gmail.com';
   if (aturan.jenis === 'nik' && !/^\d{16}$/.test(v)) return 'NIK harus 16 digit angka sesuai KTP.';
   if (aturan.jenis === 'telepon' && !rapikanTelepon(v)) return 'Nomor telepon harus nomor HP Indonesia, contoh 0812 3456 7890.';
+  if (aturan.jenis === 'alergi') {
+    const pesan = cekAlergi(v);
+    if (pesan) return pesan;
+  }
   if (aturan.jenis === 'tanggal-lahir') {
     if (v > batasUsia(0)) return 'Tanggal lahir tidak boleh melebihi hari ini.';
     if (v < '1900-01-01') return 'Tanggal lahir tidak masuk akal.';
@@ -212,7 +236,7 @@ export const ATURAN = {
     jenis_kelamin: { label: 'Jenis kelamin', wajib: true },
     no_telepon: { label: 'Nomor telepon', wajib: true, jenis: 'telepon' },
     alamat: { label: 'Alamat', wajib: true, min: 5, maks: 500 },
-    riwayat_alergi: { label: 'Riwayat alergi', maks: 500 },
+    riwayat_alergi: { label: 'Riwayat alergi', maks: 500, jenis: 'alergi' },
   },
   daftar: {
     nama_lengkap: { label: 'Nama lengkap', wajib: true, min: 3, maks: 120 },
