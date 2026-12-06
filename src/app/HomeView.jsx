@@ -81,12 +81,6 @@ export default function HomeView({ isPasien, bookingHref, layanan, statistik, do
       <section className="mx-auto max-w-[1200px] px-5 pt-8 md:pt-14">
         <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)]">
           <div className="animate-fade-up">
-            <span className="glass inline-flex items-center gap-2 rounded-full py-1.5 pr-3.5 pl-1.5 text-[13px] font-semibold text-teks-sedang">
-              <span className="grid size-6 place-items-center rounded-full bg-biru text-white">
-                <FaTooth size={11} />
-              </span>
-              Booking online per sesi, kuota terpantau
-            </span>
             <h1 className="mt-6 mb-5 bg-gradient-to-b from-navy via-biru to-es bg-clip-text text-[46px] leading-[0.95] font-extrabold tracking-[-0.045em] text-transparent uppercase sm:text-[64px] lg:text-[88px]">
               Senyum sehat, jadwal tepat
             </h1>
