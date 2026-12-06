@@ -9,6 +9,7 @@ import { logoutAction } from '@/app/action/auth';
 import Logo from './Logo';
 import { Avatar, cn } from './ui';
 import { ROLE_LABEL, SIDEBAR_EXTRA, SIDEBAR_MENU, menuAktif } from '@/data/navigasi';
+import { PenyediaModal } from './LapisanModal';
 import { useAksi } from '@/lib/browser/aksi';
 import { segarkanKeranjang } from '@/lib/browser/keranjang';
 
@@ -135,7 +136,9 @@ export default function DashboardShell({ role, nama, sub, badges = {}, children 
   }
 
   return (
-    <div className="min-h-screen">
+    // penyedia modal membungkus seluruh isi halaman, supaya modal konfirmasi dirender di luar kartu kaca
+    <PenyediaModal>
+      <div className="min-h-screen">
       {/* bar atas khusus hp: logo di tengah, tombol menu di kanan */}
       <div className="sticky top-0 z-30 px-3 pt-3 md:hidden">
         {/* hamburger kiri, logo tengah (kolom kanan kosong sebagai penyeimbang) */}
@@ -211,11 +214,12 @@ export default function DashboardShell({ role, nama, sub, badges = {}, children 
         </div>
       </aside>
 
-      <main className={cn('px-4 pt-5 pb-12 transition-[padding] duration-500 ease-halus md:pt-7 md:pr-7', jarakKonten)}>
-        <div key={pathname} className="animate-page-in mx-auto max-w-[1280px]">
-          {children}
-        </div>
-      </main>
-    </div>
+        <main className={cn('px-4 pt-5 pb-12 transition-[padding] duration-500 ease-halus md:pt-7 md:pr-7', jarakKonten)}>
+          <div key={pathname} className="animate-page-in mx-auto max-w-[1280px]">
+            {children}
+          </div>
+        </main>
+      </div>
+    </PenyediaModal>
   );
 }

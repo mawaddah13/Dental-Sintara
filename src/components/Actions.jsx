@@ -8,60 +8,37 @@ import InputFoto from './InputFoto';
 import PasswordInput from './PasswordInput';
 import Pilihan from './Pilihan';
 import { Button, Field, Tooltip } from './ui';
+import { ModalAlasan, ModalKonfirmasi, dataBatalKunjungan, useLapisanModal } from './LapisanModal';
 import { useAksi, useForm } from '@/lib/browser/aksi';
 import { ATURAN } from '@/lib/validasi';
 
-/**
- * modal konfirmasi mandiri. data berisi pesan, label, varian tombol, dan fungsi yang dijalankan; null = tertutup.
- * render di lapisan paling luar halaman, jangan di dalam kartu: kartu kaca memakai backdrop-filter
- * sehingga latar modal yang ada di dalamnya hanya menutupi kartu itu, bukan seluruh layar
- */
-export function ModalKonfirmasi({ data, onClose }) {
-  const [jalankan, sedangProses] = useAksi();
-  if (!data) return null;
-  let varian = 'primer';
-  if (data.variant === 'bahaya') varian = 'bahaya';
-  if (data.variant === 'sukses') varian = 'sukses';
-  let teks = data.label;
-  if (sedangProses) teks = 'Memproses…';
-  const lanjutkan = () => jalankan(data.onRun).then(() => onClose());
-  return (
-    <Modal open onClose={onClose} title="Konfirmasi">
-      <p className="text-sm text-teks-sedang">{data.pesan}</p>
-      <div className="mt-6 flex justify-end gap-2">
-        <Button variant="hantu" onClick={onClose}>
-          Batal
-        </Button>
-        <Button variant={varian} disabled={sedangProses} onClick={lanjutkan}>
-          {teks}
-        </Button>
-      </div>
-    </Modal>
-  );
-}
+export { ModalAlasan, ModalKonfirmasi, dataBatalKunjungan } from './LapisanModal';
 
-/** tombol yang menjalankan fungsi (mengembalikan { ok, message }) lalu menampilkan notifikasi
- * bila ada teks konfirmasi, muncul dulu jendela konfirmasi sendiri (bukan window.confirm bawaan browser) */
+/** tombol yang menjalankan fungsi (mengembalikan { ok, message }) lalu menampilkan notifikasi.
+ * bila ada teks konfirmasi, muncul dulu jendela konfirmasi sendiri (bukan window.confirm bawaan browser).
+ * modalnya dirender oleh lapisan modal halaman, bukan di dalam kartu, supaya latarnya menutupi seluruh layar */
 export function TombolAksi({ onRun, konfirmasi, children, disabled, ...props }) {
   const [jalankan, sedangProses] = useAksi();
-  const [konfirmasiTerbuka, setKonfirmasiTerbuka] = useState(false);
+  const lapisan = useLapisanModal();
+  const [dialogLokal, setDialogLokal] = useState(null);
   const klik = () => {
-    if (konfirmasi) {
-      setKonfirmasiTerbuka(true);
+    if (!konfirmasi) {
+      jalankan(onRun);
       return;
     }
-    jalankan(onRun);
+    const data = { pesan: konfirmasi, label: children, variant: props.variant, onRun };
+    if (lapisan) lapisan.bukaKonfirmasi(data);
+    else setDialogLokal(data);
   };
   let isi = children;
   if (sedangProses) isi = 'Memproses…';
-  let dialog = null;
-  if (konfirmasiTerbuka) dialog = { pesan: konfirmasi, label: children, variant: props.variant, onRun };
   return (
     <>
       <Button {...props} disabled={disabled || sedangProses} onClick={klik}>
         {isi}
       </Button>
-      <ModalKonfirmasi data={dialog} onClose={() => setKonfirmasiTerbuka(false)} />
+      {/* cadangan untuk halaman yang belum memakai lapisan modal */}
+      {!lapisan && <ModalKonfirmasi data={dialogLokal} onClose={() => setDialogLokal(null)} />}
     </>
   );
 }
@@ -93,83 +70,40 @@ export function TombolHapus({ onHapus, konfirmasi, alasanTidakBisa }) {
   );
 }
 
-/**
- * modal isian alasan wajib (batal kunjungan, batal pesanan, tolak obat).
- * data berisi judul, keterangan, teks tombol, placeholder, aturan, dan fungsi kirim; null = tertutup.
- * sama seperti modal konfirmasi, render di lapisan paling luar halaman supaya latarnya menutupi seluruh layar
- */
-export function ModalAlasan({ data, onClose }) {
-  if (!data) return null;
-  return <IsiModalAlasan data={data} onClose={onClose} />;
-}
-
-// dipisah supaya isian & pesan error kosong lagi setiap modal dibuka
-function IsiModalAlasan({ data, onClose }) {
-  let aturan = ATURAN.alasanBatal;
-  if (data.aturan) aturan = data.aturan;
-  const { errors, kirimForm, saatDiubah, sedangProses } = useForm({
-    aturan,
-    kirim: (isi) => data.onKirim(isi.alasan),
-    setelahBerhasil: onClose,
-  });
-  let teksTombol = data.labelKirim;
-  if (sedangProses) teksTombol = 'Memproses…';
-  return (
-    <Modal open onClose={onClose} title={data.judul} subtitle={data.keterangan}>
-      <form onSubmit={kirimForm} onChange={saatDiubah} noValidate>
-        <Field label={aturan.alasan.label} error={errors.alasan}>
-          <textarea name="alasan" className="input" maxLength={500} placeholder={data.placeholder} />
-        </Field>
-        <div className="mt-6 flex justify-end gap-2">
-          <Button variant="hantu" onClick={onClose}>
-            Kembali
-          </Button>
-          <Button type="submit" variant="bahaya" disabled={sedangProses}>
-            {teksTombol}
-          </Button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-/** isi modal alasan untuk membatalkan / menolak kunjungan */
-export function dataBatalKunjungan(keterangan, onBatal) {
-  return {
-    judul: 'Batalkan kunjungan',
-    keterangan,
-    labelKirim: 'Batalkan kunjungan',
-    placeholder: 'Contoh: ada keperluan keluarga mendadak',
-    onKirim: onBatal,
-  };
-}
-
 /** tombol batal kunjungan dengan isian alasan wajib, fungsi batal mengembalikan { ok, message } */
 export function TombolBatal({ onBatal, label = 'Batalkan', keterangan, size = 'sm' }) {
-  const [terbuka, setTerbuka] = useState(false);
-  let dialog = null;
-  if (terbuka) dialog = dataBatalKunjungan(keterangan, onBatal);
+  const lapisan = useLapisanModal();
+  const [dialogLokal, setDialogLokal] = useState(null);
+  const buka = () => {
+    const data = dataBatalKunjungan(keterangan, onBatal);
+    if (lapisan) lapisan.bukaAlasan(data);
+    else setDialogLokal(data);
+  };
   return (
     <>
-      <Button variant="bahaya" size={size} onClick={() => setTerbuka(true)}>
+      <Button variant="bahaya" size={size} onClick={buka}>
         {label}
       </Button>
-      <ModalAlasan data={dialog} onClose={() => setTerbuka(false)} />
+      {!lapisan && <ModalAlasan data={dialogLokal} onClose={() => setDialogLokal(null)} />}
     </>
   );
 }
 
 /** tombol yang membuka modal isian alasan wajib, untuk menolak obat / membatalkan pesanan. fungsi kirim mengembalikan { ok, message } */
 export function TombolAlasan({ label, judul, keterangan, labelKirim, placeholder, aturan = ATURAN.alasanBatal, onKirim, size = 'xs', variant = 'bahaya', className }) {
-  const [terbuka, setTerbuka] = useState(false);
-  let dialog = null;
-  if (terbuka) dialog = { judul, keterangan, labelKirim, placeholder, aturan, onKirim };
+  const lapisan = useLapisanModal();
+  const [dialogLokal, setDialogLokal] = useState(null);
+  const buka = () => {
+    const data = { judul, keterangan, labelKirim, placeholder, aturan, onKirim };
+    if (lapisan) lapisan.bukaAlasan(data);
+    else setDialogLokal(data);
+  };
   return (
     <>
-      <Button variant={variant} size={size} className={className} onClick={() => setTerbuka(true)}>
+      <Button variant={variant} size={size} className={className} onClick={buka}>
         {label}
       </Button>
-      <ModalAlasan data={dialog} onClose={() => setTerbuka(false)} />
+      {!lapisan && <ModalAlasan data={dialogLokal} onClose={() => setDialogLokal(null)} />}
     </>
   );
 }

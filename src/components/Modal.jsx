@@ -31,7 +31,7 @@ export default function Modal({ open, title, subtitle, onClose, children }) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="animate-pop-in max-h-[calc(100vh-32px)] w-full max-w-[640px] overflow-y-auto rounded-[28px] border border-white bg-white/95 p-6 shadow-[0_40px_80px_-30px_rgba(11,42,91,0.5)]"
+        className="animate-pop-in max-h-[calc(100vh-32px)] w-full max-w-[640px] overflow-y-auto rounded-[28px] border border-white bg-white/95 p-6 text-left shadow-[0_40px_80px_-30px_rgba(11,42,91,0.5)]"
       >
         <div className="mb-5 flex items-start justify-between gap-3">
           <div>
