@@ -201,7 +201,7 @@ Pasien tambah obat ke keranjang / tebus resep dokter
 
 ## 🗂️ Struktur Basis Data
 
-Basis data terdiri atas **11 tabel** yang saling terhubung dalam bentuk normal ketiga (3NF), tanpa trigger maupun function PL/pgSQL. Aturan yang bisa dinyatakan langsung dipasang sebagai `CHECK`, `UNIQUE`, dan `FOREIGN KEY`. Aturan yang perlu perhitungan, seperti kuota, nomor antrean, dan batas waktu pembatalan, dijalankan aplikasi di dalam transaksi.
+Basis data terdiri atas **11 tabel** yang saling terhubung dalam bentuk normal ketiga (3NF). Aturan yang bisa dinyatakan langsung dipasang sebagai `CHECK`, `UNIQUE`, dan `FOREIGN KEY`. Aturan yang perlu perhitungan, seperti kuota, nomor antrean, dan batas waktu pembatalan, dijalankan aplikasi di dalam transaksi.
 
 | No | Tabel | Isi |
 |---|---|---|
