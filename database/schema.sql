@@ -1,5 +1,5 @@
 -- dental sintara: sistem informasi klinik gigi (kelompok 5)
--- skema basis data postgresql, 10 tabel
+-- skema basis data postgresql, 11 tabel
 -- jalankan file ini lewat pgadmin (query tool) atau psql, sebelum seed.sql
 -- semua primary key & foreign key memakai integer, foreign key berawalan fk_
 -- aturan yang butuh logika (kuota, nomor antrean, salinan data) dijalankan oleh aplikasi, bukan trigger
@@ -193,7 +193,8 @@ CREATE TABLE kunjungan (
   CONSTRAINT ck_kunjungan_jenis CHECK (jenis_kunjungan IN ('booking', 'walk-in')),
   CONSTRAINT ck_kunjungan_keluhan CHECK (keluhan <> ''),
   -- br-06: alasan pembatalan wajib diisi
-  CONSTRAINT ck_kunjungan_alasan_batal CHECK (status_kunjungan <> 'batal' OR alasan_batal <> ''),
+  -- coalesce: check yang hasilnya null dianggap lolos, jadi alasan null harus diperlakukan sebagai kosong
+  CONSTRAINT ck_kunjungan_alasan_batal CHECK (status_kunjungan <> 'batal' OR COALESCE(alasan_batal, '') <> ''),
   -- kunjungan yang masih berjalan wajib punya jadwal
   CONSTRAINT ck_kunjungan_jadwal_aktif CHECK (fk_jadwal_id IS NOT NULL OR status_kunjungan IN ('selesai', 'batal'))
 );
@@ -253,7 +254,7 @@ CREATE TABLE transaksi_obat (
   CONSTRAINT ck_transaksi_total CHECK (total_harga >= 0),
   CONSTRAINT ck_transaksi_status CHECK (status_transaksi IN
     ('menunggu_konfirmasi', 'siap_diambil', 'selesai', 'batal')),
-  CONSTRAINT ck_transaksi_alasan_batal CHECK (status_transaksi <> 'batal' OR alasan_batal <> '')
+  CONSTRAINT ck_transaksi_alasan_batal CHECK (status_transaksi <> 'batal' OR COALESCE(alasan_batal, '') <> '')
 );
 
 CREATE TABLE detail_transaksi_obat (
@@ -280,7 +281,7 @@ CREATE TABLE detail_transaksi_obat (
   CONSTRAINT ck_detail_setuju CHECK (status_persetujuan IN ('menunggu', 'disetujui', 'ditolak')),
   -- obat dari resep dokter wajib disetujui, obat yang ditolak wajib punya alasan
   CONSTRAINT ck_detail_resep_setuju CHECK (sumber <> 'resep' OR status_persetujuan = 'disetujui'),
-  CONSTRAINT ck_detail_alasan_tolak CHECK (status_persetujuan <> 'ditolak' OR alasan_tolak <> '')
+  CONSTRAINT ck_detail_alasan_tolak CHECK (status_persetujuan <> 'ditolak' OR COALESCE(alasan_tolak, '') <> '')
 );
 
 -- indeks untuk pencarian & laporan
