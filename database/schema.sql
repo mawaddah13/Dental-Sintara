@@ -9,6 +9,8 @@ DROP TABLE IF EXISTS transaksi_obat CASCADE;
 DROP TABLE IF EXISTS pemeriksaan CASCADE;
 DROP TABLE IF EXISTS kunjungan CASCADE;
 DROP TABLE IF EXISTS jadwal_layanan CASCADE;
+DROP TABLE IF EXISTS detail_keranjang_obat CASCADE;
+DROP TABLE IF EXISTS keranjang_obat CASCADE;
 DROP TABLE IF EXISTS obat CASCADE;
 DROP TABLE IF EXISTS layanan_gigi CASCADE;
 DROP TABLE IF EXISTS dokter CASCADE;
@@ -237,6 +239,36 @@ CREATE TABLE obat (
   CONSTRAINT ck_obat_kategori CHECK (kategori_obat IN
     ('Analgesik', 'Antibiotik', 'Antiseptik Mulut', 'Perawatan Gigi'))
 );
+
+-- 12. keranjang_obat: satu keranjang permanen untuk setiap pasien
+CREATE TABLE keranjang_obat (
+  id SERIAL PRIMARY KEY,
+  fk_pasien_id INTEGER NOT NULL REFERENCES pasien(id) ON DELETE CASCADE,
+  fk_kunjungan_id INTEGER REFERENCES kunjungan(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT uq_keranjang_pasien UNIQUE (fk_pasien_id)
+);
+
+-- 13. detail_keranjang_obat: daftar obat dalam keranjang
+CREATE TABLE detail_keranjang_obat (
+  id SERIAL PRIMARY KEY,
+  fk_keranjang_id INTEGER NOT NULL
+    REFERENCES keranjang_obat(id) ON DELETE CASCADE,
+  fk_obat_id INTEGER NOT NULL
+    REFERENCES obat(id) ON DELETE CASCADE,
+  jumlah INTEGER NOT NULL DEFAULT 1,
+  dari_resep BOOLEAN NOT NULL DEFAULT FALSE,
+  maks_resep INTEGER,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT uq_detail_keranjang UNIQUE (fk_keranjang_id, fk_obat_id),
+  CONSTRAINT ck_keranjang_jumlah CHECK (jumlah > 0),
+  CONSTRAINT ck_keranjang_maks_resep CHECK (
+    maks_resep IS NULL OR maks_resep > 0
+  )
+);
+
+CREATE INDEX idx_detail_keranjang ON detail_keranjang_obat (fk_keranjang_id);
 
 -- 10. transaksi_obat & detail_transaksi_obat: pembelian / tebus resep
 CREATE TABLE transaksi_obat (
