@@ -308,60 +308,121 @@ WHERE p.nik = '7371014403200009'
   AND u.email = 'resepsionis@dentalsintara.id'
   AND ibu.email = 'salwalahamuddin@gmail.com';
 
--- hasil pemeriksaan riwayat (fk_obat_id = urutan obat di atas)
-INSERT INTO pemeriksaan (fk_kunjungan_id, fk_layanan_id, nama_layanan, diagnosa, tindakan_detail, catatan_dokter, resep_json, waktu_periksa)
-SELECT k.id, l.id, l.nama_layanan, v.diagnosa, v.tindakan, v.catatan, v.resep::JSONB, k.tanggal_kunjungan + k.jam_mulai + INTERVAL '30 minutes'
+-- hasil pemeriksaan riwayat. baris resepnya diisi pada blok resep_obat di bawah
+INSERT INTO pemeriksaan (fk_kunjungan_id, fk_layanan_id, nama_layanan, diagnosa, tindakan_detail, catatan_dokter, waktu_periksa)
+SELECT k.id, l.id, l.nama_layanan, v.diagnosa, v.tindakan, v.catatan, k.tanggal_kunjungan + k.jam_mulai + INTERVAL '30 minutes'
 FROM kunjungan k
 JOIN (VALUES
-  ('001', 'LYN-02', 'Gingivitis marginalis kronis regio geraham kanan bawah akibat plak menumpuk', 'Pembersihan karang gigi (scaling) rahang bawah dan edukasi cara flossing', 'Gunakan benang gigi perlahan mengikuti lengkung gusi tiap malam', '[{"fk_obat_id": 7, "nama_obat": "Chlorhexidine 0,2% Obat Kumur", "jumlah": 1, "dosis": "Kumur 2x sehari selama 5 hari"}, {"fk_obat_id": 11, "nama_obat": "Benang Gigi (Dental Floss)", "jumlah": 1, "dosis": "Gunakan 1x sehari sebelum tidur"}]'),
-  ('002', 'LYN-02', 'Kalkulus supragingiva tebal pada sisi dalam gigi depan bawah', 'Scaling seluruh rahang dengan ultrasonic scaler dan pemolesan gigi', 'Kontrol pembersihan karang gigi secara rutin setiap 6 bulan', '[{"fk_obat_id": 7, "nama_obat": "Chlorhexidine 0,2% Obat Kumur", "jumlah": 1, "dosis": "Kumur 2x sehari selama 5 hari"}]'),
-  ('003', 'LYN-02', 'Halitosis intraoral disertai karang gigi bawah gusi dan selaput lidah', 'Full-mouth scaling, polishing, dan pembersihan permukaan lidah', 'Perbanyak minum air putih dan bersihkan lidah setiap pagi', '[{"fk_obat_id": 7, "nama_obat": "Chlorhexidine 0,2% Obat Kumur", "jumlah": 1, "dosis": "Kumur 2x sehari selama 7 hari"}]'),
-  ('004', 'LYN-02', 'Kalkulus supragingiva sedang dengan noda ekstrinsik pada gigi atas', 'Scaling ultrasonik rahang atas dan bawah serta poles pasta profilaksis', 'Kurangi minuman berwarna pekat dan sikat gigi 2x sehari', '[{"fk_obat_id": 9, "nama_obat": "Pasta Gigi Sensitif", "jumlah": 1, "dosis": "Gunakan untuk menyikat gigi pagi dan malam"}]'),
-  ('005', 'LYN-01', 'Radang gusi akut terlokalisir pada gigi depan atas akibat tekanan sikat gigi', 'Pembilasan antiseptik area gusi dan koreksi teknik menyikat gigi', 'Ganti sikat gigi dengan bulu ekstra lembut dan sikat secara perlahan', '[{"fk_obat_id": 7, "nama_obat": "Chlorhexidine 0,2% Obat Kumur", "jumlah": 1, "dosis": "Kumur 2x sehari selama 5 hari"}]'),
-  ('006', 'LYN-05', 'Pulpitis ireversibel pada gigi geraham 36 dengan lubang mencapai ruang saraf', 'Pembukaan ruang pulpa, pembersihan saraf gigi, dan pemberian obat sterilisasi', 'Kembali 1 minggu lagi untuk pembersihan lanjutan dan pengisian saluran akar', '[{"fk_obat_id": 1, "nama_obat": "Paracetamol 500 mg", "jumlah": 1, "dosis": "3x1 tablet sesudah makan bila nyeri"}]'),
-  ('007', 'LYN-04', 'Karies dentin dalam pada gigi geraham 46 tanpa infeksi ruang saraf', 'Pembersihan jaringan lubang, pelapisan pelindung pulpa, dan tambal komposit', 'Hindari menggigit makanan keras di sisi kanan selama 24 jam pertama', '[{"fk_obat_id": 9, "nama_obat": "Pasta Gigi Sensitif", "jumlah": 1, "dosis": "Sikat gigi 2x sehari secara rutin"}]'),
-  ('008', 'LYN-05', 'Nekrosis pulpa gigi 37 disertai peradangan ujung akar akut (periodontitis apikalis)', 'Pembukaan akses saluran akar, irigasi antiseptik, dan penempatan obat saluran akar', 'Habiskan antibiotik sesuai anjuran dan datang kontrol tepat waktu', '[{"fk_obat_id": 3, "nama_obat": "Asam Mefenamat 500 mg", "jumlah": 1, "dosis": "3x1 tablet sesudah makan bila nyeri"}, {"fk_obat_id": 4, "nama_obat": "Amoxicillin 500 mg", "jumlah": 1, "dosis": "3x1 kapsul sesudah makan sampai habis"}]'),
-  ('009', 'LYN-07', 'Maloklusi kelas I dalam tahap perataan lengkung gigi dengan progres stabil', 'Penggantian karet power O-ring dan evaluasi kesejajaran garis tengah gigi', 'Jaga kebersihan sela bracket dan datang kontrol 4 minggu lagi', '[{"fk_obat_id": 10, "nama_obat": "Sikat Gigi Ortodonti", "jumlah": 1, "dosis": "Sikat gigi tiap selesai makan"}]'),
-  ('010', 'LYN-07', 'Pergeseran kawat lengkung (archwire) kiri akibat putusnya karet rantai behel', 'Pengembalian posisi kawat, pemotongan kelebihan ujung kawat, dan ganti karet baru', 'Hindari makanan lengket seperti permen karet atau dodol', '[{"fk_obat_id": 10, "nama_obat": "Sikat Gigi Ortodonti", "jumlah": 1, "dosis": "Gunakan pagi dan malam hari"}]'),
-  ('011', 'LYN-07', 'Lepasnya bracket ortodonti pada gigi taring 13 akibat tekanan gigitan keras', 'Pembersihan sisa lem komposit pada gigi 13 dan pemasangan ulang bracket baru', 'Potong buah atau makanan keras menjadi bagian kecil sebelum dikunyah', '[{"fk_obat_id": 1, "nama_obat": "Paracetamol 500 mg", "jumlah": 1, "dosis": "3x1 tablet bila gigi terasa pegal"}]'),
-  ('012', 'LYN-09', 'Diskolorasi ekstrinsik sedang pada gigi depan atas dan bawah akibat noda minuman', 'Pembersihan noda permukaan dan pemutihan gigi di klinik (in-office bleaching)', 'Hindari kopi, teh, dan makanan berwarna pekat selama 48 jam', '[{"fk_obat_id": 9, "nama_obat": "Pasta Gigi Sensitif", "jumlah": 1, "dosis": "Sikat gigi 2x sehari untuk mencegah ngilu"}]'),
-  ('013', 'LYN-09', 'Diskolorasi fisiologis tingkat A3 pada gigi depan rahang atas dan bawah', 'In-office bleaching 3 siklus dan pengolesan gel pelindung sensitivitas', 'Gunakan pasta gigi sensitif bila muncul rasa ngilu ringan dalam 24 jam pertama', '[{"fk_obat_id": 9, "nama_obat": "Pasta Gigi Sensitif", "jumlah": 1, "dosis": "Gunakan 2x sehari selama 2 minggu"}]'),
-  ('014', 'LYN-10', 'Impaksi gigi bungsu 48 posisi miring ke depan (mesioangular)', 'Operasi pengangkatan gigi bungsu 48 (odontektomi) dengan bius lokal dan jahitan', 'Kompres dingin pipi kanan 24 jam pertama dan kontrol lepas jahitan hari ke-7', '[{"fk_obat_id": 3, "nama_obat": "Asam Mefenamat 500 mg", "jumlah": 1, "dosis": "3x1 tablet sesudah makan bila nyeri"}, {"fk_obat_id": 5, "nama_obat": "Clindamycin 300 mg", "jumlah": 1, "dosis": "3x1 kapsul sesudah makan sampai habis"}]'),
-  ('015', 'LYN-11', 'Perikoronitis akut pada lipatan gusi gigi bungsu 48 disertai kaku otot rahang', 'Pembersihan kantung gusi dengan larutan steril dan pemotongan lipatan gusi berlebih', 'Kumur antiseptik teratur dan jadwalkan pencabutan gigi bungsu setelah radang reda', '[{"fk_obat_id": 6, "nama_obat": "Metronidazole 500 mg", "jumlah": 1, "dosis": "3x1 tablet sesudah makan selama 5 hari"}, {"fk_obat_id": 7, "nama_obat": "Chlorhexidine 0,2% Obat Kumur", "jumlah": 1, "dosis": "Kumur 2x sehari selama 7 hari"}]'),
-  ('016', 'LYN-03', 'Periodontitis kronis lanjut pada gigi 16 dengan kegoyangan derajat 3', 'Pencabutan gigi 16 dengan bius lokal dan pembersihan jaringan radang soket', 'Gigit tampon selama 30 menit dan jangan berkumur keras selama 24 jam', '[{"fk_obat_id": 2, "nama_obat": "Ibuprofen 400 mg", "jumlah": 1, "dosis": "3x1 tablet sesudah makan bila nyeri"}]'),
-  ('017', 'LYN-03', 'Sisa akar gigi 36 dengan tepi tajam yang melukai sisi samping lidah', 'Pencabutan sisa akar gigi 36 dan pembilasan larutan antiseptik', 'Konsumsi makanan lunak hangat dan hindari sisi kiri saat mengunyah', '[{"fk_obat_id": 3, "nama_obat": "Asam Mefenamat 500 mg", "jumlah": 1, "dosis": "3x1 tablet sesudah makan bila nyeri"}]'),
-  ('018', 'LYN-03', 'Gangren radiks gigi 46 dengan mahkota hancur di bawah garis gusi', 'Pencabutan sisa akar gigi 46 dengan bius lokal', 'Jangan menyedot area bekas cabutan dan minum obat pereda nyeri bila perlu', '[{"fk_obat_id": 1, "nama_obat": "Paracetamol 500 mg", "jumlah": 1, "dosis": "3x1 tablet sesudah makan bila nyeri"}]'),
-  ('019', 'LYN-01', 'Abses ujung akar kronis disertai saluran nanah (fistula) pada gusi gigi 26', 'Pengeluaran nanah melalui saluran gusi, irigasi antiseptik, dan jadwal rawat lanjut', 'Habiskan antibiotik dan kembali 5 hari lagi untuk perawatan lanjutan', '[{"fk_obat_id": 4, "nama_obat": "Amoxicillin 500 mg", "jumlah": 1, "dosis": "3x1 kapsul sesudah makan sampai habis"}, {"fk_obat_id": 1, "nama_obat": "Paracetamol 500 mg", "jumlah": 1, "dosis": "3x1 tablet bila nyeri"}]'),
-  ('020', 'LYN-02', 'Kalkulus supragingiva ringan pada bagian belakang rahang bawah', 'Scaling pemeliharaan ringan dan pemolesan seluruh permukaan gigi', 'Pertahankan kebiasaan menyikat gigi 2x sehari dan flossing rutin', '[{"fk_obat_id": 11, "nama_obat": "Benang Gigi (Dental Floss)", "jumlah": 1, "dosis": "Gunakan setiap malam sebelum tidur"}]'),
-  ('021', 'LYN-01', 'Gigi sensitif (hipersensitivitas dentin) akibat penurunan ringan gusi pada gigi 43', 'Pengolesan gel fluoride pelindung pada bagian leher gigi 43', 'Gunakan pasta gigi khusus gigi sensitif dan hindari minuman terlalu asam', '[{"fk_obat_id": 12, "nama_obat": "Gel Fluoride Topikal", "jumlah": 1, "dosis": "Oleskan tipis pada leher gigi tiap malam setelah sikat gigi"}]'),
-  ('022', 'LYN-02', 'Radang gusi menyeluruh (gingivitis ringan) disertai penumpukan plak sela gigi', 'Pembersihan karang gigi dan pelatihan menyikat gigi dengan arah vertikal lembut', 'Kumur antiseptik selama 5 hari dan kontrol ulang bila perdarahan berlanjut', '[{"fk_obat_id": 7, "nama_obat": "Chlorhexidine 0,2% Obat Kumur", "jumlah": 1, "dosis": "Kumur 2x sehari selama 5 hari"}]'),
-  ('023', 'LYN-01', 'Kondisi rongga mulut baik dengan lubang awal pada ceruk gigi geraham 17', 'Pemeriksaan seluruh gigi (odontogram) dan aplikasi fluoride pencegahan', 'Lakukan pemeriksaan rutin setiap 6 bulan untuk mencegah lubang membesar', '[{"fk_obat_id": 12, "nama_obat": "Gel Fluoride Topikal", "jumlah": 1, "dosis": "Gunakan 2x seminggu sebelum tidur"}]'),
-  ('024', 'LYN-01', 'Peradangan puncak gusi sela gigi seri 11–21 akibat sisa makanan terjepit', 'Pembersihan sisa makanan di sela gusi dan pembilasan antiseptik', 'Bersihkan sela gigi seri dengan dental floss setiap selesai makan', '[{"fk_obat_id": 11, "nama_obat": "Benang Gigi (Dental Floss)", "jumlah": 1, "dosis": "Gunakan setiap selesai makan"}]'),
-  ('025', 'LYN-01', 'Penumpukan sisa makanan (food impaction) di celah gigi geraham 15–16', 'Pembersihan sela gigi dan penghalusan tepi tambalan lama yang mengganjal', 'Hindari mencungkil sisa makanan dengan tusuk gigi kayu agar gusi tidak luka', '[{"fk_obat_id": 11, "nama_obat": "Benang Gigi (Dental Floss)", "jumlah": 1, "dosis": "Gunakan 1x sehari sebelum tidur"}]'),
-  ('026', 'LYN-01', 'Mulut kering ringan saat tidur (xerostomia nokturnal) disertai selaput plak lidah', 'Pemeriksaan aliran air liur dan edukasi kecukupan cairan serta pembersihan lidah', 'Minum segelas air putih sebelum tidur dan kurangi kafein di malam hari', '[{"fk_obat_id": 9, "nama_obat": "Pasta Gigi Sensitif", "jumlah": 1, "dosis": "Gunakan 2x sehari pagi dan malam"}]'),
-  ('027', 'LYN-04', 'Tambalan lama gigi 26 pecah sebagian disertai lubang baru di bawah tambalan', 'Pembongkaran tambalan lama, pembersihan lubang baru, dan penambalan komposit', 'Tambalan sudah langsung mengeras, hindari menggigit es batu atau kacang keras', '[{"fk_obat_id": 1, "nama_obat": "Paracetamol 500 mg", "jumlah": 1, "dosis": "3x1 tablet bila terasa ngilu pasca-tindakan"}]'),
-  ('028', 'LYN-12', 'Kerusakan luas pada sisi kunyah dan samping gigi 35 yang membutuhkan restorasi kuat', 'Preparasi kavitas gigi 35 dan pencetakan untuk pembuatan restorasi Onlay', 'Jaga tambalan sementara dan datang 5 hari lagi untuk pemasangan Onlay permanen', '[{"fk_obat_id": 11, "nama_obat": "Benang Gigi (Dental Floss)", "jumlah": 1, "dosis": "Gunakan tiap malam sebelum tidur"}]'),
-  ('029', 'LYN-05', 'Peradangan saraf gigi berat (pulpitis ireversibel) pada gigi 47 yang sensitif panas', 'Bius lokal, pembukaan kamar saraf, dan perawatan saluran akar tahap pertama', 'Jangan mengunyah di sisi kanan selama menggunakan tambalan sementara', '[{"fk_obat_id": 3, "nama_obat": "Asam Mefenamat 500 mg", "jumlah": 1, "dosis": "3x1 tablet sesudah makan bila nyeri"}]'),
-  ('030', 'LYN-04', 'Pulpitis reversibel akibat lubang gigi sedang pada gigi geraham kecil 25', 'Pembersihan jaringan karies, pemberian pelapis pelindung saraf, dan tambal komposit', 'Bila nyeri berdenyut muncul di kemudian hari segera datang kontrol ulang', '[{"fk_obat_id": 9, "nama_obat": "Pasta Gigi Sensitif", "jumlah": 1, "dosis": "Sikat gigi 2x sehari secara teratur"}]'),
-  ('031', 'LYN-07', 'Luka gesekan pada dinding pipi kanan akibat ujung kawat behel belakang menonjol', 'Pemotongan ujung kawat belakang yang berlebih dan pemberian lilin pelindung (wax)', 'Tempelkan lilin pelindung pada bracket bila terasa menggesek area sariawan', '[{"fk_obat_id": 7, "nama_obat": "Chlorhexidine 0,2% Obat Kumur", "jumlah": 1, "dosis": "Kumur 2x sehari untuk mempercepat penyembuhan sariawan"}]'),
-  ('032', 'LYN-07', 'Maloklusi kelas II divisi 1 dalam tahap penutupan celah gigi depan', 'Peningkatan ukuran kawat lentur dan pemasangan karet elastik antar-rahang', 'Ganti karet elastik setiap hari dan pakai minimal 20 jam sehari', '[{"fk_obat_id": 10, "nama_obat": "Sikat Gigi Ortodonti", "jumlah": 1, "dosis": "Gunakan tiap selesai makan"}]'),
-  ('033', 'LYN-07', 'Rasa pegal normal akibat pergerakan gigi pasca-pengencangan kawat behel', 'Pemeriksaan tekanan kawat ortodonti dan penyesuaian ikatan karet', 'Konsumsi makanan lunak selama 2–3 hari pertama setelah kontrol', '[{"fk_obat_id": 1, "nama_obat": "Paracetamol 500 mg", "jumlah": 1, "dosis": "3x1 tablet bila rasa pegal mengganggu"}]'),
-  ('034', 'LYN-07', 'Tahap pemeliharaan posisi gigi pasca-perawatan behel dengan gigitan stabil', 'Pencetakan rahang atas dan bawah untuk pembuatan retainer bening', 'Retainer wajib dipakai rutin sesuai jadwal agar gigi tidak kembali bergeser', '[{"fk_obat_id": 10, "nama_obat": "Sikat Gigi Ortodonti", "jumlah": 1, "dosis": "Gunakan untuk membersihkan retainer dan gigi"}]'),
-  ('035', 'LYN-08', 'Hipoplasia lapisan email ringan disertai perubahan warna pada gigi seri 11 dan 21', 'Penghalusan tipis permukaan depan dan pemasangan veneer komposit pada gigi 11–21', 'Hindari menggigit benda keras dengan gigi depan dan kontrol poles 1 minggu lagi', '[{"fk_obat_id": 9, "nama_obat": "Pasta Gigi Sensitif", "jumlah": 1, "dosis": "Gunakan sikat bulu lembut 2x sehari"}]'),
-  ('036', 'LYN-09', 'Perubahan warna alami derajat ringan pada gigi taring 13 dan 23', 'Pemutihan gigi di klinik terfokus pada area gigi taring hingga geraham kecil', 'Hindari merokok serta minuman berpewarna selama 48 jam ke depan', '[{"fk_obat_id": 9, "nama_obat": "Pasta Gigi Sensitif", "jumlah": 1, "dosis": "Sikat gigi 2x sehari"}]'),
-  ('037', 'LYN-08', 'Patah ringan lapisan email (fraktur Ellis kelas I) pada ujung gigi seri 11', 'Perapian tepi ujung gigi dan pembentukan ulang dengan veneer komposit sewarna gigi', 'Jangan menggunakan gigi depan untuk membuka kemasan atau menggigit kerupuk keras', '[{"fk_obat_id": 9, "nama_obat": "Pasta Gigi Sensitif", "jumlah": 1, "dosis": "Sikat gigi pagi dan malam"}]'),
-  ('038', 'LYN-10', 'Impaksi gigi bungsu 38 posisi tidur disertai pembengkakan jaringan pipi kiri', 'Pemberian antibiotik pra-tindakan dan operasi pencabutan gigi bungsu 38', 'Istirahat cukup, hindari aktivitas berat, dan kembali lepas jahitan 7 hari lagi', '[{"fk_obat_id": 5, "nama_obat": "Clindamycin 300 mg", "jumlah": 1, "dosis": "3x1 kapsul sesudah makan sampai habis"}, {"fk_obat_id": 3, "nama_obat": "Asam Mefenamat 500 mg", "jumlah": 1, "dosis": "3x1 tablet sesudah makan bila nyeri"}]'),
-  ('039', 'LYN-11', 'Kista kelenjar air liur kecil (mukokel) pada bagian dalam bibir bawah', 'Bedah minor pengangkatan mukokel dengan bius lokal dan penjahitan mukosa', 'Hindari makanan pedas atau panas sementara dan kontrol lepas jahitan hari ke-7', '[{"fk_obat_id": 1, "nama_obat": "Paracetamol 500 mg", "jumlah": 1, "dosis": "3x1 tablet bila nyeri"}, {"fk_obat_id": 7, "nama_obat": "Chlorhexidine 0,2% Obat Kumur", "jumlah": 1, "dosis": "Kumur perlahan 2x sehari selama 5 hari"}]'),
-  ('040', 'LYN-03', 'Retak vertikal pada mahkota gigi 14 sehingga tidak dapat dipertahankan', 'Pencabutan gigi 14 dengan bius lokal sisi pipi dan langit-langit', 'Gigit kasa steril selama 30 menit dan jangan meludah berlebihan', '[{"fk_obat_id": 2, "nama_obat": "Ibuprofen 400 mg", "jumlah": 1, "dosis": "3x1 tablet sesudah makan bila nyeri"}]'),
-  ('041', 'LYN-03', 'Sisa akar gigi 45 disertai radang gusi kronis di sekitar area akar', 'Pencabutan sisa akar gigi 45 dan pembersihan jaringan radang pada soket', 'Hindari minuman panas dan sedotan selama 24 jam pasca-pencabutan', '[{"fk_obat_id": 3, "nama_obat": "Asam Mefenamat 500 mg", "jumlah": 1, "dosis": "3x1 tablet sesudah makan bila nyeri"}]'),
-  ('042', 'LYN-01', 'Gigi seri 31 goyang ringan akibat benturan tanpa patah tulang akar', 'Pemeriksaan daya hidup saraf gigi, penyesuaian gigitan, dan stabilisasi ringan', 'Istirahatkan gigi depan dari gigitan langsung selama 2 minggu dan kontrol ulang', '[{"fk_obat_id": 1, "nama_obat": "Paracetamol 500 mg", "jumlah": 1, "dosis": "3x1 tablet bila nyeri"}]'),
-  ('043', 'LYN-01', 'Kesehatan gigi dan jaringan penyangga gusi baik tanpa kelainan aktif', 'Pemeriksaan klinis seluruh rahang dan penerbitan surat keterangan sehat gigi', 'Tetap lakukan pembersihan karang gigi rutin setiap 6 bulan', '[]'),
-  ('044', 'LYN-01', 'Pengikisan tipis lapisan email leher gigi akibat pasta gigi berbutir kasar', 'Pengolesan bahan pereda ngilu pada seluruh bagian leher gigi', 'Hentikan pemakaian pasta gigi pemutih kasar dan gunakan bulu sikat lembut', '[{"fk_obat_id": 9, "nama_obat": "Pasta Gigi Sensitif", "jumlah": 1, "dosis": "Gunakan 2x sehari pagi dan malam"}]'),
-  ('045', 'LYN-01', 'Luka tekan pada gusi akibat tepi plat gigi tiruan lepasan yang terlalu menekan', 'Pengurangan bagian dalam plat gigi tiruan yang menekan dan penghalusan tepi', 'Lepas gigi tiruan saat tidur malam dan rendam dalam air bersih', '[{"fk_obat_id": 7, "nama_obat": "Chlorhexidine 0,2% Obat Kumur", "jumlah": 1, "dosis": "Kumur 2x sehari selama 5 hari tanpa memakai gigi tiruan"}]'),
-  ('050', 'LYN-03', 'Gigi seri susu bawah 71 bertahan lama saat gigi tetap 31 sudah mulai tumbuh', 'Pencabutan gigi susu 71 menggunakan gel bius oles tanpa suntikan', 'Gigit kapas bersih selama 20 menit dan berikan makanan lembut hari ini', '[{"fk_obat_id": 12, "nama_obat": "Gel Fluoride Topikal", "jumlah": 1, "dosis": "Oleskan tipis pada gigi anak tiap malam sebelum tidur"}]')
-) AS v(no, kode_layanan, diagnosa, tindakan, catatan, resep) ON RIGHT(k.kode_kunjungan, 3) = v.no
+  ('001', 'LYN-02', 'Gingivitis marginalis kronis regio geraham kanan bawah akibat plak menumpuk', 'Pembersihan karang gigi (scaling) rahang bawah dan edukasi cara flossing', 'Gunakan benang gigi perlahan mengikuti lengkung gusi tiap malam'),
+  ('002', 'LYN-02', 'Kalkulus supragingiva tebal pada sisi dalam gigi depan bawah', 'Scaling seluruh rahang dengan ultrasonic scaler dan pemolesan gigi', 'Kontrol pembersihan karang gigi secara rutin setiap 6 bulan'),
+  ('003', 'LYN-02', 'Halitosis intraoral disertai karang gigi bawah gusi dan selaput lidah', 'Full-mouth scaling, polishing, dan pembersihan permukaan lidah', 'Perbanyak minum air putih dan bersihkan lidah setiap pagi'),
+  ('004', 'LYN-02', 'Kalkulus supragingiva sedang dengan noda ekstrinsik pada gigi atas', 'Scaling ultrasonik rahang atas dan bawah serta poles pasta profilaksis', 'Kurangi minuman berwarna pekat dan sikat gigi 2x sehari'),
+  ('005', 'LYN-01', 'Radang gusi akut terlokalisir pada gigi depan atas akibat tekanan sikat gigi', 'Pembilasan antiseptik area gusi dan koreksi teknik menyikat gigi', 'Ganti sikat gigi dengan bulu ekstra lembut dan sikat secara perlahan'),
+  ('006', 'LYN-05', 'Pulpitis ireversibel pada gigi geraham 36 dengan lubang mencapai ruang saraf', 'Pembukaan ruang pulpa, pembersihan saraf gigi, dan pemberian obat sterilisasi', 'Kembali 1 minggu lagi untuk pembersihan lanjutan dan pengisian saluran akar'),
+  ('007', 'LYN-04', 'Karies dentin dalam pada gigi geraham 46 tanpa infeksi ruang saraf', 'Pembersihan jaringan lubang, pelapisan pelindung pulpa, dan tambal komposit', 'Hindari menggigit makanan keras di sisi kanan selama 24 jam pertama'),
+  ('008', 'LYN-05', 'Nekrosis pulpa gigi 37 disertai peradangan ujung akar akut (periodontitis apikalis)', 'Pembukaan akses saluran akar, irigasi antiseptik, dan penempatan obat saluran akar', 'Habiskan antibiotik sesuai anjuran dan datang kontrol tepat waktu'),
+  ('009', 'LYN-07', 'Maloklusi kelas I dalam tahap perataan lengkung gigi dengan progres stabil', 'Penggantian karet power O-ring dan evaluasi kesejajaran garis tengah gigi', 'Jaga kebersihan sela bracket dan datang kontrol 4 minggu lagi'),
+  ('010', 'LYN-07', 'Pergeseran kawat lengkung (archwire) kiri akibat putusnya karet rantai behel', 'Pengembalian posisi kawat, pemotongan kelebihan ujung kawat, dan ganti karet baru', 'Hindari makanan lengket seperti permen karet atau dodol'),
+  ('011', 'LYN-07', 'Lepasnya bracket ortodonti pada gigi taring 13 akibat tekanan gigitan keras', 'Pembersihan sisa lem komposit pada gigi 13 dan pemasangan ulang bracket baru', 'Potong buah atau makanan keras menjadi bagian kecil sebelum dikunyah'),
+  ('012', 'LYN-09', 'Diskolorasi ekstrinsik sedang pada gigi depan atas dan bawah akibat noda minuman', 'Pembersihan noda permukaan dan pemutihan gigi di klinik (in-office bleaching)', 'Hindari kopi, teh, dan makanan berwarna pekat selama 48 jam'),
+  ('013', 'LYN-09', 'Diskolorasi fisiologis tingkat A3 pada gigi depan rahang atas dan bawah', 'In-office bleaching 3 siklus dan pengolesan gel pelindung sensitivitas', 'Gunakan pasta gigi sensitif bila muncul rasa ngilu ringan dalam 24 jam pertama'),
+  ('014', 'LYN-10', 'Impaksi gigi bungsu 48 posisi miring ke depan (mesioangular)', 'Operasi pengangkatan gigi bungsu 48 (odontektomi) dengan bius lokal dan jahitan', 'Kompres dingin pipi kanan 24 jam pertama dan kontrol lepas jahitan hari ke-7'),
+  ('015', 'LYN-11', 'Perikoronitis akut pada lipatan gusi gigi bungsu 48 disertai kaku otot rahang', 'Pembersihan kantung gusi dengan larutan steril dan pemotongan lipatan gusi berlebih', 'Kumur antiseptik teratur dan jadwalkan pencabutan gigi bungsu setelah radang reda'),
+  ('016', 'LYN-03', 'Periodontitis kronis lanjut pada gigi 16 dengan kegoyangan derajat 3', 'Pencabutan gigi 16 dengan bius lokal dan pembersihan jaringan radang soket', 'Gigit tampon selama 30 menit dan jangan berkumur keras selama 24 jam'),
+  ('017', 'LYN-03', 'Sisa akar gigi 36 dengan tepi tajam yang melukai sisi samping lidah', 'Pencabutan sisa akar gigi 36 dan pembilasan larutan antiseptik', 'Konsumsi makanan lunak hangat dan hindari sisi kiri saat mengunyah'),
+  ('018', 'LYN-03', 'Gangren radiks gigi 46 dengan mahkota hancur di bawah garis gusi', 'Pencabutan sisa akar gigi 46 dengan bius lokal', 'Jangan menyedot area bekas cabutan dan minum obat pereda nyeri bila perlu'),
+  ('019', 'LYN-01', 'Abses ujung akar kronis disertai saluran nanah (fistula) pada gusi gigi 26', 'Pengeluaran nanah melalui saluran gusi, irigasi antiseptik, dan jadwal rawat lanjut', 'Habiskan antibiotik dan kembali 5 hari lagi untuk perawatan lanjutan'),
+  ('020', 'LYN-02', 'Kalkulus supragingiva ringan pada bagian belakang rahang bawah', 'Scaling pemeliharaan ringan dan pemolesan seluruh permukaan gigi', 'Pertahankan kebiasaan menyikat gigi 2x sehari dan flossing rutin'),
+  ('021', 'LYN-01', 'Gigi sensitif (hipersensitivitas dentin) akibat penurunan ringan gusi pada gigi 43', 'Pengolesan gel fluoride pelindung pada bagian leher gigi 43', 'Gunakan pasta gigi khusus gigi sensitif dan hindari minuman terlalu asam'),
+  ('022', 'LYN-02', 'Radang gusi menyeluruh (gingivitis ringan) disertai penumpukan plak sela gigi', 'Pembersihan karang gigi dan pelatihan menyikat gigi dengan arah vertikal lembut', 'Kumur antiseptik selama 5 hari dan kontrol ulang bila perdarahan berlanjut'),
+  ('023', 'LYN-01', 'Kondisi rongga mulut baik dengan lubang awal pada ceruk gigi geraham 17', 'Pemeriksaan seluruh gigi (odontogram) dan aplikasi fluoride pencegahan', 'Lakukan pemeriksaan rutin setiap 6 bulan untuk mencegah lubang membesar'),
+  ('024', 'LYN-01', 'Peradangan puncak gusi sela gigi seri 11–21 akibat sisa makanan terjepit', 'Pembersihan sisa makanan di sela gusi dan pembilasan antiseptik', 'Bersihkan sela gigi seri dengan dental floss setiap selesai makan'),
+  ('025', 'LYN-01', 'Penumpukan sisa makanan (food impaction) di celah gigi geraham 15–16', 'Pembersihan sela gigi dan penghalusan tepi tambalan lama yang mengganjal', 'Hindari mencungkil sisa makanan dengan tusuk gigi kayu agar gusi tidak luka'),
+  ('026', 'LYN-01', 'Mulut kering ringan saat tidur (xerostomia nokturnal) disertai selaput plak lidah', 'Pemeriksaan aliran air liur dan edukasi kecukupan cairan serta pembersihan lidah', 'Minum segelas air putih sebelum tidur dan kurangi kafein di malam hari'),
+  ('027', 'LYN-04', 'Tambalan lama gigi 26 pecah sebagian disertai lubang baru di bawah tambalan', 'Pembongkaran tambalan lama, pembersihan lubang baru, dan penambalan komposit', 'Tambalan sudah langsung mengeras, hindari menggigit es batu atau kacang keras'),
+  ('028', 'LYN-12', 'Kerusakan luas pada sisi kunyah dan samping gigi 35 yang membutuhkan restorasi kuat', 'Preparasi kavitas gigi 35 dan pencetakan untuk pembuatan restorasi Onlay', 'Jaga tambalan sementara dan datang 5 hari lagi untuk pemasangan Onlay permanen'),
+  ('029', 'LYN-05', 'Peradangan saraf gigi berat (pulpitis ireversibel) pada gigi 47 yang sensitif panas', 'Bius lokal, pembukaan kamar saraf, dan perawatan saluran akar tahap pertama', 'Jangan mengunyah di sisi kanan selama menggunakan tambalan sementara'),
+  ('030', 'LYN-04', 'Pulpitis reversibel akibat lubang gigi sedang pada gigi geraham kecil 25', 'Pembersihan jaringan karies, pemberian pelapis pelindung saraf, dan tambal komposit', 'Bila nyeri berdenyut muncul di kemudian hari segera datang kontrol ulang'),
+  ('031', 'LYN-07', 'Luka gesekan pada dinding pipi kanan akibat ujung kawat behel belakang menonjol', 'Pemotongan ujung kawat belakang yang berlebih dan pemberian lilin pelindung (wax)', 'Tempelkan lilin pelindung pada bracket bila terasa menggesek area sariawan'),
+  ('032', 'LYN-07', 'Maloklusi kelas II divisi 1 dalam tahap penutupan celah gigi depan', 'Peningkatan ukuran kawat lentur dan pemasangan karet elastik antar-rahang', 'Ganti karet elastik setiap hari dan pakai minimal 20 jam sehari'),
+  ('033', 'LYN-07', 'Rasa pegal normal akibat pergerakan gigi pasca-pengencangan kawat behel', 'Pemeriksaan tekanan kawat ortodonti dan penyesuaian ikatan karet', 'Konsumsi makanan lunak selama 2–3 hari pertama setelah kontrol'),
+  ('034', 'LYN-07', 'Tahap pemeliharaan posisi gigi pasca-perawatan behel dengan gigitan stabil', 'Pencetakan rahang atas dan bawah untuk pembuatan retainer bening', 'Retainer wajib dipakai rutin sesuai jadwal agar gigi tidak kembali bergeser'),
+  ('035', 'LYN-08', 'Hipoplasia lapisan email ringan disertai perubahan warna pada gigi seri 11 dan 21', 'Penghalusan tipis permukaan depan dan pemasangan veneer komposit pada gigi 11–21', 'Hindari menggigit benda keras dengan gigi depan dan kontrol poles 1 minggu lagi'),
+  ('036', 'LYN-09', 'Perubahan warna alami derajat ringan pada gigi taring 13 dan 23', 'Pemutihan gigi di klinik terfokus pada area gigi taring hingga geraham kecil', 'Hindari merokok serta minuman berpewarna selama 48 jam ke depan'),
+  ('037', 'LYN-08', 'Patah ringan lapisan email (fraktur Ellis kelas I) pada ujung gigi seri 11', 'Perapian tepi ujung gigi dan pembentukan ulang dengan veneer komposit sewarna gigi', 'Jangan menggunakan gigi depan untuk membuka kemasan atau menggigit kerupuk keras'),
+  ('038', 'LYN-10', 'Impaksi gigi bungsu 38 posisi tidur disertai pembengkakan jaringan pipi kiri', 'Pemberian antibiotik pra-tindakan dan operasi pencabutan gigi bungsu 38', 'Istirahat cukup, hindari aktivitas berat, dan kembali lepas jahitan 7 hari lagi'),
+  ('039', 'LYN-11', 'Kista kelenjar air liur kecil (mukokel) pada bagian dalam bibir bawah', 'Bedah minor pengangkatan mukokel dengan bius lokal dan penjahitan mukosa', 'Hindari makanan pedas atau panas sementara dan kontrol lepas jahitan hari ke-7'),
+  ('040', 'LYN-03', 'Retak vertikal pada mahkota gigi 14 sehingga tidak dapat dipertahankan', 'Pencabutan gigi 14 dengan bius lokal sisi pipi dan langit-langit', 'Gigit kasa steril selama 30 menit dan jangan meludah berlebihan'),
+  ('041', 'LYN-03', 'Sisa akar gigi 45 disertai radang gusi kronis di sekitar area akar', 'Pencabutan sisa akar gigi 45 dan pembersihan jaringan radang pada soket', 'Hindari minuman panas dan sedotan selama 24 jam pasca-pencabutan'),
+  ('042', 'LYN-01', 'Gigi seri 31 goyang ringan akibat benturan tanpa patah tulang akar', 'Pemeriksaan daya hidup saraf gigi, penyesuaian gigitan, dan stabilisasi ringan', 'Istirahatkan gigi depan dari gigitan langsung selama 2 minggu dan kontrol ulang'),
+  ('043', 'LYN-01', 'Kesehatan gigi dan jaringan penyangga gusi baik tanpa kelainan aktif', 'Pemeriksaan klinis seluruh rahang dan penerbitan surat keterangan sehat gigi', 'Tetap lakukan pembersihan karang gigi rutin setiap 6 bulan'),
+  ('044', 'LYN-01', 'Pengikisan tipis lapisan email leher gigi akibat pasta gigi berbutir kasar', 'Pengolesan bahan pereda ngilu pada seluruh bagian leher gigi', 'Hentikan pemakaian pasta gigi pemutih kasar dan gunakan bulu sikat lembut'),
+  ('045', 'LYN-01', 'Luka tekan pada gusi akibat tepi plat gigi tiruan lepasan yang terlalu menekan', 'Pengurangan bagian dalam plat gigi tiruan yang menekan dan penghalusan tepi', 'Lepas gigi tiruan saat tidur malam dan rendam dalam air bersih'),
+  ('050', 'LYN-03', 'Gigi seri susu bawah 71 bertahan lama saat gigi tetap 31 sudah mulai tumbuh', 'Pencabutan gigi susu 71 menggunakan gel bius oles tanpa suntikan', 'Gigit kapas bersih selama 20 menit dan berikan makanan lembut hari ini')
+) AS v(no, kode_layanan, diagnosa, tindakan, catatan) ON RIGHT(k.kode_kunjungan, 3) = v.no
 JOIN layanan_gigi l ON l.kode_layanan = v.kode_layanan
 WHERE k.status_kunjungan = 'diperiksa' AND k.tanggal_kunjungan < CURRENT_DATE;
+
+-- resep tiap pemeriksaan. nama & satuan obat disalin dari master obat saat resep dibuat
+INSERT INTO resep_obat (fk_pemeriksaan_id, fk_obat_id, nama_obat, satuan, jumlah, dosis)
+SELECT pm.id, o.id, o.nama_obat, o.satuan, v.jumlah, v.dosis
+FROM pemeriksaan pm
+JOIN kunjungan k ON k.id = pm.fk_kunjungan_id
+JOIN (VALUES
+  ('001', 'OBT-007', 1, 'Kumur 2x sehari selama 5 hari'),
+  ('001', 'OBT-011', 1, 'Gunakan 1x sehari sebelum tidur'),
+  ('002', 'OBT-007', 1, 'Kumur 2x sehari selama 5 hari'),
+  ('003', 'OBT-007', 1, 'Kumur 2x sehari selama 7 hari'),
+  ('004', 'OBT-009', 1, 'Gunakan untuk menyikat gigi pagi dan malam'),
+  ('005', 'OBT-007', 1, 'Kumur 2x sehari selama 5 hari'),
+  ('006', 'OBT-001', 1, '3x1 tablet sesudah makan bila nyeri'),
+  ('007', 'OBT-009', 1, 'Sikat gigi 2x sehari secara rutin'),
+  ('008', 'OBT-003', 1, '3x1 tablet sesudah makan bila nyeri'),
+  ('008', 'OBT-004', 1, '3x1 kapsul sesudah makan sampai habis'),
+  ('009', 'OBT-010', 1, 'Sikat gigi tiap selesai makan'),
+  ('010', 'OBT-010', 1, 'Gunakan pagi dan malam hari'),
+  ('011', 'OBT-001', 1, '3x1 tablet bila gigi terasa pegal'),
+  ('012', 'OBT-009', 1, 'Sikat gigi 2x sehari untuk mencegah ngilu'),
+  ('013', 'OBT-009', 1, 'Gunakan 2x sehari selama 2 minggu'),
+  ('014', 'OBT-003', 1, '3x1 tablet sesudah makan bila nyeri'),
+  ('014', 'OBT-005', 1, '3x1 kapsul sesudah makan sampai habis'),
+  ('015', 'OBT-006', 1, '3x1 tablet sesudah makan selama 5 hari'),
+  ('015', 'OBT-007', 1, 'Kumur 2x sehari selama 7 hari'),
+  ('016', 'OBT-002', 1, '3x1 tablet sesudah makan bila nyeri'),
+  ('017', 'OBT-003', 1, '3x1 tablet sesudah makan bila nyeri'),
+  ('018', 'OBT-001', 1, '3x1 tablet sesudah makan bila nyeri'),
+  ('019', 'OBT-004', 1, '3x1 kapsul sesudah makan sampai habis'),
+  ('019', 'OBT-001', 1, '3x1 tablet bila nyeri'),
+  ('020', 'OBT-011', 1, 'Gunakan setiap malam sebelum tidur'),
+  ('021', 'OBT-012', 1, 'Oleskan tipis pada leher gigi tiap malam setelah sikat gigi'),
+  ('022', 'OBT-007', 1, 'Kumur 2x sehari selama 5 hari'),
+  ('023', 'OBT-012', 1, 'Gunakan 2x seminggu sebelum tidur'),
+  ('024', 'OBT-011', 1, 'Gunakan setiap selesai makan'),
+  ('025', 'OBT-011', 1, 'Gunakan 1x sehari sebelum tidur'),
+  ('026', 'OBT-009', 1, 'Gunakan 2x sehari pagi dan malam'),
+  ('027', 'OBT-001', 1, '3x1 tablet bila terasa ngilu pasca-tindakan'),
+  ('028', 'OBT-011', 1, 'Gunakan tiap malam sebelum tidur'),
+  ('029', 'OBT-003', 1, '3x1 tablet sesudah makan bila nyeri'),
+  ('030', 'OBT-009', 1, 'Sikat gigi 2x sehari secara teratur'),
+  ('031', 'OBT-007', 1, 'Kumur 2x sehari untuk mempercepat penyembuhan sariawan'),
+  ('032', 'OBT-010', 1, 'Gunakan tiap selesai makan'),
+  ('033', 'OBT-001', 1, '3x1 tablet bila rasa pegal mengganggu'),
+  ('034', 'OBT-010', 1, 'Gunakan untuk membersihkan retainer dan gigi'),
+  ('035', 'OBT-009', 1, 'Gunakan sikat bulu lembut 2x sehari'),
+  ('036', 'OBT-009', 1, 'Sikat gigi 2x sehari'),
+  ('037', 'OBT-009', 1, 'Sikat gigi pagi dan malam'),
+  ('038', 'OBT-005', 1, '3x1 kapsul sesudah makan sampai habis'),
+  ('038', 'OBT-003', 1, '3x1 tablet sesudah makan bila nyeri'),
+  ('039', 'OBT-001', 1, '3x1 tablet bila nyeri'),
+  ('039', 'OBT-007', 1, 'Kumur perlahan 2x sehari selama 5 hari'),
+  ('040', 'OBT-002', 1, '3x1 tablet sesudah makan bila nyeri'),
+  ('041', 'OBT-003', 1, '3x1 tablet sesudah makan bila nyeri'),
+  ('042', 'OBT-001', 1, '3x1 tablet bila nyeri'),
+  ('044', 'OBT-009', 1, 'Gunakan 2x sehari pagi dan malam'),
+  ('045', 'OBT-007', 1, 'Kumur 2x sehari selama 5 hari tanpa memakai gigi tiruan'),
+  ('050', 'OBT-012', 1, 'Oleskan tipis pada gigi anak tiap malam sebelum tidur')
+) AS v(no, kode_obat, jumlah, dosis) ON RIGHT(k.kode_kunjungan, 3) = v.no
+JOIN obat o ON o.kode_obat = v.kode_obat;
 
 -- riwayat yang sudah diperiksa jadi selesai
 UPDATE kunjungan SET status_kunjungan = 'selesai'
@@ -531,5 +592,20 @@ FROM (VALUES
 JOIN pasien p ON p.nik = v.nik
 JOIN transaksi_obat t ON t.fk_pasien_id = p.id
 JOIN obat o ON o.kode_obat = v.kode_obat;
+
+-- contoh keranjang yang masih menggantung: satu pasien menyimpan obat pilihan sendiri
+-- keranjang disimpan di basis data, jadi isinya tetap ada saat pasien masuk kembali
+INSERT INTO keranjang_obat (fk_pasien_id)
+SELECT p.id FROM pasien p WHERE p.nik = '7371014507990002';
+
+INSERT INTO detail_keranjang_obat (fk_keranjang_id, fk_obat_id, jumlah)
+SELECT kr.id, o.id, v.jumlah
+FROM (VALUES
+  ('OBT-009', 1),
+  ('OBT-011', 2)
+) AS v(kode_obat, jumlah)
+JOIN obat o ON o.kode_obat = v.kode_obat
+JOIN pasien p ON p.nik = '7371014507990002'
+JOIN keranjang_obat kr ON kr.fk_pasien_id = p.id;
 
 COMMIT;

@@ -1,16 +1,17 @@
 -- dental sintara: sistem informasi klinik gigi (kelompok 5)
--- skema basis data postgresql, 11 tabel
+-- skema basis data postgresql, 14 tabel
 -- jalankan file ini lewat pgadmin (query tool) atau psql, sebelum seed.sql
 -- semua primary key & foreign key memakai integer, foreign key berawalan fk_
 -- aturan yang butuh logika (kuota, nomor antrean, salinan data) dijalankan oleh aplikasi, bukan trigger
 
 DROP TABLE IF EXISTS detail_transaksi_obat CASCADE;
 DROP TABLE IF EXISTS transaksi_obat CASCADE;
+DROP TABLE IF EXISTS detail_keranjang_obat CASCADE;
+DROP TABLE IF EXISTS keranjang_obat CASCADE;
+DROP TABLE IF EXISTS resep_obat CASCADE;
 DROP TABLE IF EXISTS pemeriksaan CASCADE;
 DROP TABLE IF EXISTS kunjungan CASCADE;
 DROP TABLE IF EXISTS jadwal_layanan CASCADE;
-DROP TABLE IF EXISTS detail_keranjang_obat CASCADE;
-DROP TABLE IF EXISTS keranjang_obat CASCADE;
 DROP TABLE IF EXISTS obat CASCADE;
 DROP TABLE IF EXISTS layanan_gigi CASCADE;
 DROP TABLE IF EXISTS dokter CASCADE;
@@ -206,7 +207,7 @@ CREATE UNIQUE INDEX uq_kunjungan_pasien_dokter_tanggal
   ON kunjungan (fk_pasien_id, fk_dokter_id, tanggal_kunjungan)
   WHERE status_kunjungan <> 'batal';
 
--- 8. pemeriksaan: rekam medis per kunjungan
+-- 8. pemeriksaan: rekam medis per kunjungan. baris resepnya ada di tabel resep_obat
 CREATE TABLE pemeriksaan (
   id SERIAL PRIMARY KEY,
   fk_kunjungan_id INTEGER NOT NULL REFERENCES kunjungan(id) ON DELETE RESTRICT,
@@ -217,7 +218,6 @@ CREATE TABLE pemeriksaan (
   diagnosa TEXT NOT NULL,
   tindakan_detail TEXT NOT NULL,
   catatan_dokter TEXT,
-  resep_json JSONB NOT NULL DEFAULT '[]',
   waktu_periksa TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT uq_pemeriksaan_kunjungan UNIQUE (fk_kunjungan_id)
 );
@@ -240,7 +240,26 @@ CREATE TABLE obat (
     ('Analgesik', 'Antibiotik', 'Antiseptik Mulut', 'Perawatan Gigi'))
 );
 
--- 12. keranjang_obat: satu keranjang permanen untuk setiap pasien
+-- 10. resep_obat: satu baris = satu obat pada resep sebuah pemeriksaan
+-- nama & satuan obat disalin aplikasi supaya resep lama tetap terbaca walau obatnya nanti dihapus
+CREATE TABLE resep_obat (
+  id SERIAL PRIMARY KEY,
+  fk_pemeriksaan_id INTEGER NOT NULL REFERENCES pemeriksaan(id) ON DELETE CASCADE,
+  fk_obat_id INTEGER REFERENCES obat(id) ON DELETE SET NULL,
+  nama_obat VARCHAR(120) NOT NULL,
+  satuan VARCHAR(25) NOT NULL,
+  jumlah INTEGER NOT NULL DEFAULT 1,
+  dosis VARCHAR(160) NOT NULL,
+  CONSTRAINT uq_resep_obat UNIQUE (fk_pemeriksaan_id, fk_obat_id),
+  CONSTRAINT ck_resep_jumlah CHECK (jumlah > 0 AND jumlah <= 100),
+  CONSTRAINT ck_resep_nama CHECK (nama_obat <> ''),
+  CONSTRAINT ck_resep_satuan CHECK (satuan <> ''),
+  CONSTRAINT ck_resep_dosis CHECK (dosis <> '')
+);
+
+-- 11. keranjang_obat: satu keranjang permanen untuk setiap pasien
+-- keranjang disimpan di basis data, bukan di browser, supaya isinya tetap ada setelah pasien keluar & masuk lagi
+-- fk_kunjungan_id terisi = keranjang sedang memuat obat dari resep kunjungan tersebut
 CREATE TABLE keranjang_obat (
   id SERIAL PRIMARY KEY,
   fk_pasien_id INTEGER NOT NULL REFERENCES pasien(id) ON DELETE CASCADE,
@@ -250,7 +269,7 @@ CREATE TABLE keranjang_obat (
   CONSTRAINT uq_keranjang_pasien UNIQUE (fk_pasien_id)
 );
 
--- 13. detail_keranjang_obat: daftar obat dalam keranjang
+-- 12. detail_keranjang_obat: daftar obat dalam keranjang
 CREATE TABLE detail_keranjang_obat (
   id SERIAL PRIMARY KEY,
   fk_keranjang_id INTEGER NOT NULL
@@ -262,15 +281,17 @@ CREATE TABLE detail_keranjang_obat (
   maks_resep INTEGER,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT uq_detail_keranjang UNIQUE (fk_keranjang_id, fk_obat_id),
-  CONSTRAINT ck_keranjang_jumlah CHECK (jumlah > 0),
-  CONSTRAINT ck_keranjang_maks_resep CHECK (
-    maks_resep IS NULL OR maks_resep > 0
-  )
+  CONSTRAINT ck_keranjang_jumlah CHECK (jumlah > 0 AND jumlah <= 100),
+  CONSTRAINT ck_keranjang_maks_resep CHECK (maks_resep IS NULL OR maks_resep > 0),
+  -- batas jumlah hanya berlaku untuk obat yang diambil dari resep dokter
+  CONSTRAINT ck_keranjang_sumber CHECK (dari_resep OR maks_resep IS NULL),
+  -- br-09: jumlah obat resep di keranjang tidak boleh melebihi jumlah yang diresepkan dokter
+  CONSTRAINT ck_keranjang_batas_resep CHECK (maks_resep IS NULL OR jumlah <= maks_resep)
 );
 
 CREATE INDEX idx_detail_keranjang ON detail_keranjang_obat (fk_keranjang_id);
 
--- 10. transaksi_obat & detail_transaksi_obat: pembelian / tebus resep
+-- 13. transaksi_obat & 14. detail_transaksi_obat: pembelian / tebus resep
 CREATE TABLE transaksi_obat (
   id SERIAL PRIMARY KEY,
   kode_transaksi VARCHAR(30) NOT NULL,
@@ -317,6 +338,8 @@ CREATE TABLE detail_transaksi_obat (
 );
 
 -- indeks untuk pencarian & laporan
+CREATE INDEX idx_resep_pemeriksaan ON resep_obat (fk_pemeriksaan_id);
+CREATE INDEX idx_resep_obat ON resep_obat (fk_obat_id);
 CREATE INDEX idx_dokter_poli ON dokter (fk_poli_id);
 CREATE INDEX idx_layanan_poli ON layanan_gigi (fk_poli_id);
 CREATE INDEX idx_jadwal_dokter_hari ON jadwal_layanan (fk_dokter_id, hari_praktik);
