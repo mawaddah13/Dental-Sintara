@@ -37,11 +37,11 @@ Semua akun memakai password `sintara123`.
 | --- | --- | --- |
 | Admin Dental Sintara | admin@dentalsintara.id | Admin |
 | Talista Aminarti | resepsionis@dentalsintara.id | Resepsionis |
-| drg. Hanni Pham | dr.hanni@dentalsintara.id | Dokter (Gigi Umum) |
-| drg. Rasyida Ummul, Sp.KG | dr.rasyida@dentalsintara.id | Dokter (Konservasi Gigi) |
-| drg. Teguh Paniro, Sp.Ort | dr.teguh@dentalsintara.id | Dokter (Ortodonti) |
-| drg. Aura Resky | dr.aura@dentalsintara.id | Dokter (Estetika Gigi) |
-| drg. Aliyah Husna, Sp.BM | dr.aliyah@dentalsintara.id | Dokter (Bedah Mulut) |
+| drg. Hanni Pham | drg.hanni@dentalsintara.id | Dokter (Gigi Umum) |
+| drg. Rasyida Ummul, Sp.KG | drg.rasyida@dentalsintara.id | Dokter (Konservasi Gigi) |
+| drg. Teguh Paniro, Sp.Ort | drg.teguh@dentalsintara.id | Dokter (Ortodonti) |
+| drg. Aura Resky | drg.aura@dentalsintara.id | Dokter (Estetika Gigi) |
+| drg. Aliyah Husna, Sp.BM | drg.aliyah@dentalsintara.id | Dokter (Bedah Mulut) |
 | Salwa Lahamuddin | salwalahamuddin@gmail.com | Pasien (alergi Amoxicillin) |
 | Nita Anindya | nitaanindya@gmail.com | Pasien |
 
