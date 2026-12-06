@@ -1,11 +1,11 @@
-<div align="center">
+ <div align="center">
   <img src="public/images/logo.png" alt="Logo Dental Sintara" width="220" />
 
   <h1>DENTAL SINTARA</h1>
 
   <strong>Senyum Sehat, Jadwal Tepat</strong>
 
-  <em>Sistem informasi klinik gigi terintegrasi: booking, antrean, rekam medis, dan apotek klinik.</em>
+  <em>Sistem informasi klinik gigi: booking, antrean, rekam medis, dan apotek klinik.</em>
 
   <p>
     <img src="https://img.shields.io/badge/Next.js-App_Router-000000?style=for-the-badge&logo=next.js&logoColor=white" alt="Next.js App Router" />
@@ -118,46 +118,46 @@ Dental Sintara dibangun dengan tiga prinsip:
 ### Alur Kunjungan Pasien
 
 ```text
- Pasien booking online                      Resepsionis daftarkan walk-in
-           │                                             │
-           ▼                                             │
-  Pending (menunggu verifikasi)                          │
-           │                                             │
-  Resepsionis setujui, nomor antrean terbit              │
-           │                                             │
-           ▼                                             ▼
-      Terjadwal ────── pasien tiba di klinik ───────► Menunggu
-                                                         │
-                                        Resepsionis panggil ke ruang periksa
-                                                         ▼
-                                                     Diperiksa
-                                                         │
-                                         Dokter simpan hasil pemeriksaan
-                                                         ▼
-                                                      Selesai
+Pasien booking online                      Resepsionis daftarkan walk-in
+          │                                             │
+          ▼                                             │
+ Pending (menunggu verifikasi)                          │
+          │                                             │
+ Resepsionis setujui, nomor antrean terbit              │
+          │                                             │
+          ▼                                             ▼
+     Terjadwal ────── pasien tiba di klinik ───────► Menunggu
+                                                        │
+                                       Resepsionis panggil ke ruang periksa
+                                                        ▼
+                                                    Diperiksa
+                                                        │
+                                        Dokter simpan hasil pemeriksaan
+                                                        ▼
+                                                     Selesai
 
- Batal: dari Pending, Terjadwal, atau Menunggu.
- Alasan wajib diisi, dan nomor antrean dilepas agar bisa dipakai pasien lain.
+Batal: dari Pending, Terjadwal, atau Menunggu.
+Alasan wajib diisi, dan nomor antrean dilepas agar bisa dipakai pasien lain.
 ```
 
 ### Alur Penebusan Obat
 
 ```text
 Pasien tambah obat ke keranjang / tebus resep dokter
-                    │
-                    ▼
-          Menunggu Konfirmasi ──► Pasien atau resepsionis batal ──► Batal
-                    │
-     Resepsionis putuskan obat keras (setujui / tolak + alasan)
-     lalu konfirmasi pesanan
-                    │
-                    ▼
-              Siap Diambil
-                    │
-          Pembayaran diterima di kasir
-                    │
-                    ▼
-                 Selesai ──► stok obat berkurang (satu transaksi database)
+                   │
+                   ▼
+         Menunggu Konfirmasi ──► Pasien atau resepsionis batal ──► Batal
+                   │
+    Resepsionis putuskan obat keras (setujui / tolak + alasan)
+    lalu konfirmasi pesanan
+                   │
+                   ▼
+             Siap Diambil
+                   │
+         Pembayaran diterima di kasir
+                   │
+                   ▼
+                Selesai ──► stok obat berkurang (satu transaksi database)
 ```
 
 **Prinsip penting:** pengecekan kuota dan penerbitan nomor antrean berjalan di dalam **transaksi PostgreSQL** (`BEGIN / COMMIT / ROLLBACK` dengan `SELECT ... FOR UPDATE`), sehingga dua pendaftaran bersamaan tidak pernah melebihi kuota sesi. Pengurangan stok obat juga berjalan dalam satu transaksi: bila satu item gagal, seluruh perubahan dibatalkan.
@@ -195,37 +195,40 @@ Pasien tambah obat ke keranjang / tebus resep dokter
 | UI | **React 19** | Komponen interaktif, form bertahap, modal, dan notifikasi. |
 | Styling | **Tailwind CSS 4** | Sistem styling responsif dengan tema kaca (*glassmorphism*). |
 | Ikon | **react-icons** | Ikon navbar, sidebar, tombol, dan kartu poli. |
-| Database | **PostgreSQL** | Penyimpanan pengguna, pasien, dokter, jadwal, kunjungan, rekam medis, dan transaksi obat. |
+| Database | **PostgreSQL** | Penyimpanan pengguna, pasien, dokter, jadwal, kunjungan, rekam medis, resep, dan transaksi obat. |
 | Database Driver | **node-postgres (`pg`)** | Koneksi PostgreSQL dan eksekusi parameterized Raw SQL (tanpa ORM). |
 | Password Hashing | **bcryptjs** | Hash dan verifikasi password pengguna. |
 
 ## 🗂️ Struktur Basis Data
 
-Basis data terdiri atas **11 tabel** yang saling terhubung dalam bentuk normal ketiga (3NF). Aturan yang bisa dinyatakan langsung dipasang sebagai `CHECK`, `UNIQUE`, dan `FOREIGN KEY`. Aturan yang perlu perhitungan, seperti kuota, nomor antrean, dan batas waktu pembatalan, dijalankan aplikasi di dalam transaksi.
+Basis data Dental Sintara terdiri atas **14 tabel** yang saling berhubungan. Tabel-tabel ini digunakan untuk mengelola akun, identitas pasien, data dokter, jadwal praktik, kunjungan, pemeriksaan, resep, hingga transaksi obat.
 
-| No | Tabel | Isi |
-|---|---|---|
-| 1 | `users` | Akun login semua peran beserta role dan status akun. |
-| 2 | `pasien` | Biodata pasien, NIK, nomor rekam medis otomatis, dan riwayat alergi. |
-| 3 | `poli` | Master poli rawat jalan beserta ikon kartu di beranda. |
-| 4 | `dokter` | Profil dokter, poli, foto, pengalaman, keahlian, dan prestasi. |
-| 5 | `layanan_gigi` | Katalog layanan perawatan beserta estimasi biaya. |
-| 6 | `jadwal_layanan` | Sesi praktik dokter beserta kuota dan status libur. |
-| 7 | `kunjungan` | Booking, walk-in, status kunjungan, dan nomor antrean. |
-| 8 | `pemeriksaan` | Diagnosa, tindakan, catatan dokter, dan resep per kunjungan. |
-| 9 | `obat` | Master obat dan produk perawatan gigi beserta harga dan stok. |
-| 10 | `transaksi_obat` | Pesanan dan pembelian obat pasien. |
-| 11 | `detail_transaksi_obat` | Rincian item obat per transaksi. |
+| No. | Tabel | Kegunaan |
+|---:|---|---|
+| 1 | `users` | Menyimpan informasi akun pengguna sistem, termasuk data login, role, dan status akun. |
+| 2 | `pasien` | Menyimpan informasi identitas pasien, nomor rekam medis, data kontak, dan riwayat alergi. |
+| 3 | `poli` | Menyimpan informasi poli klinik gigi beserta deskripsi dan ikon poli. |
+| 4 | `dokter` | Menyimpan informasi identitas dan profil dokter, termasuk spesialisasi, foto, pengalaman, keahlian, dan prestasi. |
+| 5 | `jadwal_layanan` | Menyimpan jadwal praktik dokter, meliputi hari, jam praktik, kuota pasien, dan status jadwal. |
+| 6 | `kunjungan` | Menyimpan informasi pendaftaran dan kunjungan pasien, termasuk jadwal, keluhan, nomor antrean, dan status kunjungan. |
+| 7 | `layanan_gigi` | Menyimpan informasi jenis layanan kesehatan gigi beserta deskripsi dan estimasi biayanya. |
+| 8 | `pemeriksaan` | Menyimpan hasil pemeriksaan pasien, seperti diagnosa, tindakan dokter, dan catatan pemeriksaan. |
+| 9 | `resep_obat` | Menyimpan informasi resep obat yang diberikan dokter kepada pasien berdasarkan hasil pemeriksaan. |
+| 10 | `obat` | Menyimpan informasi produk obat dan produk perawatan gigi, termasuk kategori, satuan, harga, dan stok. |
+| 11 | `keranjang_obat` | Menyimpan informasi keranjang obat milik pasien. |
+| 12 | `detail_keranjang_obat` | Menyimpan rincian obat yang dimasukkan ke keranjang, termasuk jumlah dan informasi obat resep. |
+| 13 | `transaksi_obat` | Menyimpan informasi transaksi pembelian atau penebusan obat pasien, termasuk total harga dan status transaksi. |
+| 14 | `detail_transaksi_obat` | Menyimpan rincian obat dalam setiap transaksi, seperti jumlah, harga satuan, dan subtotal. |
 
-Entitas pusatnya adalah `kunjungan`, yang menghubungkan pasien, dokter, dan sesi jadwal, lalu menurunkan rekam medis (`pemeriksaan`) dan penebusan obat (`transaksi_obat`).
+Entitas `kunjungan` menghubungkan pasien, dokter, dan jadwal praktik. Hasil pemeriksaan dicatat pada tabel `pemeriksaan`, sedangkan resep yang diberikan dokter disimpan pada `resep_obat`. Pengelolaan pembelian obat dilakukan melalui `keranjang_obat`, `detail_keranjang_obat`, `transaksi_obat`, dan `detail_transaksi_obat`.
 
 ## 🗃️ Struktur Direktori
 
 ```text
 dental-sintara/
 ├── database/
-│   ├── schema.sql               # 11 tabel, relasi, constraint, dan index
-│   └── seed.sql                 # Data contoh (akun, dokter, jadwal, kunjungan, obat)
+│   ├── schema.sql               # Definisi tabel, relasi, constraint, dan index
+│   └── seed.sql                 # Data contoh akun, dokter, jadwal, kunjungan, dan obat
 ├── public/
 │   ├── images/
 │   │   └── logo.png             # Logo navbar, sidebar, dan favicon
@@ -293,8 +296,10 @@ npm install
 1. Buka **pgAdmin 4**, klik kanan `Databases` → `Create` → `Database...`, lalu buat database bernama **`dental_sintara`**.
 2. Klik kanan database **`dental_sintara`** → **Query Tool**.
 3. Buka dan jalankan (**F5**) file berikut **secara berurutan**:
-   1. **`database/schema.sql`**: membuat 11 tabel, relasi, constraint, dan index. **Perhatian:** file ini menghapus (DROP) tabel lama beserta isinya.
-   2. **`database/seed.sql`**: mengisi poli, akun demo, dokter beserta jadwal, pasien, layanan, obat, riwayat kunjungan, dan transaksi.
+   1. **`database/schema.sql`**: membuat tabel, relasi, constraint, dan index. **Perhatian:** file ini menghapus (DROP) tabel lama beserta isinya.
+   2. **`database/seed.sql`**: mengisi data contoh untuk pengujian aplikasi.
+
+**Catatan:** Pastikan `schema.sql` sudah memuat definisi seluruh 14 tabel, termasuk `resep_obat`, sebelum menjalankannya pada database baru.
 
 Lewat terminal, perintahnya:
 
