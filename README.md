@@ -328,13 +328,6 @@ Untuk mode pengembangan (halaman otomatis ter-refresh saat kode diubah):
 npm run dev
 ```
 
-Untuk mode production (lebih cepat dan sama seperti saat dipakai sungguhan):
-
-```bash
-npm run build
-npm run start
-```
-
 Buka aplikasi di browser:
 
 ```text
