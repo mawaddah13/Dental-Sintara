@@ -10,6 +10,7 @@ import Logo from './Logo';
 import { Avatar, cn } from './ui';
 import { ROLE_LABEL, SIDEBAR_EXTRA, SIDEBAR_MENU, menuAktif } from '@/data/navigasi';
 import { useAksi } from '@/lib/browser/aksi';
+import { segarkanKeranjang } from '@/lib/browser/keranjang';
 
 const KUNCI_SIDEBAR = 'ds_sidebar_kecil';
 
@@ -87,7 +88,8 @@ export default function DashboardShell({ role, nama, sub, badges = {}, children 
   const pathname = usePathname();
   const [kecil, setKecil] = useState(false);
   const [laciBuka, setLaciBuka] = useState(false);
-  const [jalankan, sedangKeluar] = useAksi();
+  // keranjang di memori dibuang saat keluar, isinya di basis data tetap tersimpan untuk akun ini
+  const [jalankan, sedangKeluar] = useAksi({ setelahBerhasil: segarkanKeranjang });
 
   // ukuran sidebar diingat browser
   useEffect(() => {

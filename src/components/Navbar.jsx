@@ -1,4 +1,3 @@
-
 'use client';
 
 // navbar halaman publik (kaca, menempel di atas)
@@ -60,7 +59,7 @@ export default function Navbar({ isPasien }) {
   const sedangGulir = useRef(false);
   const tujuanSetelahPindah = useRef(null);
   const timerGulir = useRef(null);
-  const { jumlah } = useKeranjang();
+  const { jumlah } = useKeranjang(isPasien);
 
   let labelMenu = 'Buka menu';
   let IkonMenu = FiMenu;

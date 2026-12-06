@@ -1,12 +1,22 @@
 'use client';
 
 // tampilan keranjang obat + ringkasan pesanan
+import { useState } from 'react';
 import { FiFileText, FiMinus, FiPlus, FiShoppingBag, FiTrash2 } from 'react-icons/fi';
 import { Badge, Button, Card, Empty } from '@/components/ui';
-import { hapusItem, kosongkanKeranjang, ubahJumlah, useKeranjang } from '@/lib/browser/keranjang';
+import { hapusItem, segarkanKeranjang, ubahJumlah, useKeranjang } from '@/lib/browser/keranjang';
 import { apiTransaksi } from '@/lib/browser/api';
 import { useAksi } from '@/lib/browser/aksi';
+import { useNotifikasi } from '@/lib/browser/notifikasi';
 import { rupiah } from '@/lib/format';
+
+function KeranjangMemuat() {
+  return (
+    <Card>
+      <Empty icon={<FiShoppingBag size={36} />}>Memuat keranjang Anda…</Empty>
+    </Card>
+  );
+}
 
 function KeranjangKosong() {
   return (
@@ -31,7 +41,7 @@ function perluSetuju(item) {
   return item.butuh_resep && !item.dari_resep;
 }
 
-function BarisItem({ item }) {
+function BarisItem({ item, onUbah, onHapus, sedangProses }) {
   return (
     <div className="grid grid-cols-[1fr_auto] items-center gap-3 border-b border-navy/8 py-4 last:border-0 sm:grid-cols-[1fr_auto_auto_auto]">
       <div>
@@ -54,16 +64,32 @@ function BarisItem({ item }) {
         {perluSetuju(item) && <div className="mt-0.5 text-xs text-kuning">Obat keras, perlu persetujuan resepsionis</div>}
       </div>
       <div className="inline-flex items-center rounded-full border border-navy/10 bg-white/85">
-        <button onClick={() => ubahJumlah(item.fk_obat_id, -1)} aria-label="Kurangi" className="grid size-8 place-items-center text-teks-sedang">
+        <button
+          onClick={() => onUbah(item.fk_obat_id, -1)}
+          disabled={sedangProses}
+          aria-label="Kurangi"
+          className="grid size-8 place-items-center text-teks-sedang disabled:opacity-40"
+        >
           <FiMinus />
         </button>
         <span className="min-w-7 text-center text-sm font-bold">{item.jumlah}</span>
-        <button onClick={() => ubahJumlah(item.fk_obat_id, 1)} aria-label="Tambah" className="grid size-8 place-items-center text-teks-sedang">
+        <button
+          onClick={() => onUbah(item.fk_obat_id, 1)}
+          disabled={sedangProses}
+          aria-label="Tambah"
+          className="grid size-8 place-items-center text-teks-sedang disabled:opacity-40"
+        >
           <FiPlus />
         </button>
       </div>
       <b className="text-right whitespace-nowrap">{rupiah(item.harga * item.jumlah)}</b>
-      <Button variant="bahaya" size="ikonKecil" onClick={() => hapusItem(item.fk_obat_id)} aria-label={`Hapus ${item.nama_obat}`}>
+      <Button
+        variant="bahaya"
+        size="ikonKecil"
+        onClick={() => onHapus(item.fk_obat_id, item.nama_obat)}
+        disabled={sedangProses}
+        aria-label={`Hapus ${item.nama_obat}`}
+      >
         <FiTrash2 />
       </Button>
     </div>
@@ -72,12 +98,32 @@ function BarisItem({ item }) {
 
 export default function KeranjangView() {
   const keranjang = useKeranjang();
-  const [jalankan, sedangProses] = useAksi({ setelahBerhasil: kosongkanKeranjang });
+  const tampilkan = useNotifikasi();
+  const [sedangUbah, setSedangUbah] = useState(false);
+  // keranjang sudah dikosongkan server setelah pesanan dibuat, jadi salinan di browser cukup disegarkan
+  const [jalankan, sedangProses] = useAksi({ setelahBerhasil: segarkanKeranjang });
+
   const buatPesanan = () =>
     jalankan(async () => {
-      const hasil = await apiTransaksi.checkout(keranjang);
+      const hasil = await apiTransaksi.checkout();
       return { ...hasil, redirect: '/akun/pembelian' };
     });
+
+  /** perubahan jumlah & penghapusan item memakai notifikasi, bukan menyegarkan seluruh halaman */
+  const kerjakan = async (fungsi, pesanBerhasil) => {
+    setSedangUbah(true);
+    const hasil = await fungsi();
+    setSedangUbah(false);
+    if (hasil.ok === false) {
+      tampilkan(hasil.message, 'gagal');
+      return;
+    }
+    if (pesanBerhasil) tampilkan(pesanBerhasil);
+  };
+
+  const onUbah = (obatId, delta) => kerjakan(() => ubahJumlah(obatId, delta), '');
+  const onHapus = (obatId, nama) => kerjakan(() => hapusItem(obatId), `${nama} dikeluarkan dari keranjang.`);
+
   let teksTombol = 'Buat pesanan';
   if (sedangProses) teksTombol = 'Memproses…';
 
@@ -88,8 +134,9 @@ export default function KeranjangView() {
         <p className="mt-2.5 text-teks-sedang">Periksa pesanan Anda. Pembayaran dilakukan di kasir klinik saat mengambil obat.</p>
       </header>
 
-      {keranjang.items.length === 0 && <KeranjangKosong />}
-      {keranjang.items.length > 0 && (
+      {keranjang.memuat && <KeranjangMemuat />}
+      {!keranjang.memuat && keranjang.items.length === 0 && <KeranjangKosong />}
+      {!keranjang.memuat && keranjang.items.length > 0 && (
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
           <Card>
             {keranjang.dariResep && keranjang.kode_kunjungan && (
@@ -101,7 +148,7 @@ export default function KeranjangView() {
               </div>
             )}
             {keranjang.items.map((item) => (
-              <BarisItem key={item.fk_obat_id} item={item} />
+              <BarisItem key={item.fk_obat_id} item={item} onUbah={onUbah} onHapus={onHapus} sedangProses={sedangUbah} />
             ))}
           </Card>
 
@@ -121,7 +168,7 @@ export default function KeranjangView() {
                 <span>{rupiah(keranjang.total)}</span>
               </div>
             </div>
-            <Button className="mt-4 w-full" onClick={buatPesanan} disabled={sedangProses}>
+            <Button className="mt-4 w-full" onClick={buatPesanan} disabled={sedangProses || sedangUbah}>
               {teksTombol}
             </Button>
             {keranjang.items.some(perluSetuju) && (

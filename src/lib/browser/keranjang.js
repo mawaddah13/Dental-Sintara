@@ -1,113 +1,99 @@
 'use client';
 
-// keranjang obat pasien (disimpan di localstorage browser)
+// keranjang obat pasien. isinya tersimpan di basis data (tabel keranjang_obat & detail_keranjang_obat),
+// jadi keranjang tidak hilang saat pasien keluar lalu masuk kembali
 import { useEffect, useState } from 'react';
+import { apiKeranjang } from './api';
 
-// nama kunci diganti supaya isi keranjang versi lama (kolom obat_id) tidak terbaca
-const KEY = 'ds_keranjang';
 const EVENT = 'ds-cart-change';
 const KOSONG = { fk_kunjungan_id: null, kode_kunjungan: null, items: [] };
 
-export function bacaKeranjang() {
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEY));
-    if (raw && Array.isArray(raw.items)) return { ...KOSONG, ...raw };
-  } catch {
-    /* diabaikan */
+// satu salinan isi keranjang dipakai bersama oleh navbar & halaman keranjang
+let isi = KOSONG;
+// true setelah percobaan memuat pertama selesai, berhasil maupun gagal
+let sudahMuat = false;
+let sedangMuat = false;
+
+function siarkan() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENT));
+}
+
+/** hasil api yang memuat keranjang terbaru langsung dipakai, hasil yang gagal dibiarkan apa adanya */
+function simpan(hasil) {
+  if (hasil && hasil.ok !== false && hasil.keranjang) {
+    isi = hasil.keranjang;
+    sudahMuat = true;
+    siarkan();
   }
-  return { ...KOSONG, items: [] };
+  return hasil;
 }
 
-function tulisKeranjang(keranjang) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(keranjang));
-  } catch {
-    /* penyimpanan browser tidak tersedia */
-  }
-  window.dispatchEvent(new Event(EVENT));
-}
-
-export function kosongkanKeranjang() {
-  tulisKeranjang({ ...KOSONG, items: [] });
-}
-
-export function tambahKeKeranjang(obat) {
-  const keranjang = bacaKeranjang();
-  const ada = keranjang.items.find((i) => i.fk_obat_id === obat.id);
-  if (ada) {
-    // obat dari resep tidak boleh melebihi jumlah resep dokter
-    let maks = obat.stok;
-    if (ada.maks_resep !== null && ada.maks_resep !== undefined) maks = Math.min(obat.stok, ada.maks_resep);
-    ada.jumlah = Math.min(ada.jumlah + 1, maks);
-  } else {
-    keranjang.items.push({
-      fk_obat_id: obat.id,
-      nama_obat: obat.nama_obat,
-      satuan: obat.satuan,
-      harga: Number(obat.harga),
-      stok: obat.stok,
-      butuh_resep: obat.butuh_resep,
-      jumlah: 1,
-      maks_resep: null,
-    });
-  }
-  tulisKeranjang(keranjang);
-}
-
-export function ubahJumlah(obatId, delta) {
-  const keranjang = bacaKeranjang();
-  const item = keranjang.items.find((i) => i.fk_obat_id === obatId);
-  if (!item) return;
-  let maks = item.stok;
-  if (item.maks_resep !== null && item.maks_resep !== undefined) maks = Math.min(item.stok, item.maks_resep);
-  item.jumlah = Math.max(1, Math.min(maks, item.jumlah + delta));
-  tulisKeranjang(keranjang);
-}
-
-export function hapusItem(obatId) {
-  const keranjang = bacaKeranjang();
-  keranjang.items = keranjang.items.filter((i) => i.fk_obat_id !== obatId);
-  if (!keranjang.items.some((i) => i.dari_resep)) {
-    keranjang.fk_kunjungan_id = null;
-    keranjang.kode_kunjungan = null;
-  }
-  tulisKeranjang(keranjang);
+export async function muatKeranjang() {
+  if (sedangMuat) return { ok: true };
+  sedangMuat = true;
+  const hasil = await apiKeranjang.isi();
+  if (hasil && hasil.ok !== false && hasil.keranjang) isi = hasil.keranjang;
+  sudahMuat = true;
+  sedangMuat = false;
+  siarkan();
+  return hasil;
 }
 
 /**
- * tebus resep otomatis: isi keranjang dengan obat resep yang stoknya tersedia.
- * mengembalikan { masuk: [nama obat], habis: [nama obat] }
+ * dipakai setelah login, setelah keluar & setelah pesanan dibuat.
+ * hanya salinan di memori yang dibuang, isi keranjang di basis data tidak disentuh
  */
-export function tebusResep(kunjungan, items) {
-  const masuk = [];
-  const habis = [];
-  const siap = [];
-  for (const i of items) {
-    if (!i.tersedia || i.stok <= 0) {
-      habis.push(i.nama_obat);
-      continue;
-    }
-    masuk.push(i.nama_obat);
-    // semua obat dari resep dibatasi jumlah resep, supaya tetap tercatat sebagai obat resep
-    siap.push({ ...i, jumlah: Math.min(i.jumlah, i.stok), dari_resep: true, maks_resep: i.jumlah });
-  }
-  if (siap.length) tulisKeranjang({ fk_kunjungan_id: kunjungan.id, kode_kunjungan: kunjungan.kode_kunjungan, items: siap });
-  return { masuk, habis };
+export function segarkanKeranjang() {
+  isi = KOSONG;
+  sudahMuat = false;
+  sedangMuat = false;
+  siarkan();
+  muatKeranjang();
 }
 
-export function useKeranjang() {
-  const [keranjang, setKeranjang] = useState(KOSONG);
+export async function tambahKeKeranjang(obat) {
+  return simpan(await apiKeranjang.tambah(obat.id));
+}
+
+export async function ubahJumlah(obatId, delta) {
+  return simpan(await apiKeranjang.ubah(obatId, delta));
+}
+
+export async function hapusItem(obatId) {
+  return simpan(await apiKeranjang.hapus(obatId));
+}
+
+export async function kosongkanKeranjang() {
+  return simpan(await apiKeranjang.kosongkan());
+}
+
+/** tebus resep otomatis: server yang memilih obat resep mana yang stoknya masih ada */
+export async function tebusResep(kunjungan) {
+  return simpan(await apiKeranjang.tebus(kunjungan.id));
+}
+
+/**
+ * isi keranjang beserta jumlah item & totalnya.
+ * aktif = false dipakai pengunjung yang belum login, supaya api keranjang tidak dipanggil
+ */
+export function useKeranjang(aktif = true) {
+  const [data, setData] = useState(isi);
+  const [memuat, setMemuat] = useState(true);
   useEffect(() => {
-    const sync = () => setKeranjang(bacaKeranjang());
-    sync();
-    window.addEventListener(EVENT, sync);
-    window.addEventListener('storage', sync);
-    return () => {
-      window.removeEventListener(EVENT, sync);
-      window.removeEventListener('storage', sync);
+    if (!aktif) {
+      setMemuat(false);
+      return;
+    }
+    const sync = () => {
+      setData(isi);
+      setMemuat(!sudahMuat);
     };
-  }, []);
-  const jumlah = keranjang.items.reduce((n, i) => n + i.jumlah, 0);
-  const total = keranjang.items.reduce((n, i) => n + i.harga * i.jumlah, 0);
-  return { ...keranjang, jumlah, total, dariResep: keranjang.items.some((i) => i.dari_resep) };
+    window.addEventListener(EVENT, sync);
+    if (sudahMuat) sync();
+    else muatKeranjang();
+    return () => window.removeEventListener(EVENT, sync);
+  }, [aktif]);
+  const jumlah = data.items.reduce((n, i) => n + i.jumlah, 0);
+  const total = data.items.reduce((n, i) => n + i.harga * i.jumlah, 0);
+  return { ...data, jumlah, total, memuat, dariResep: data.items.some((i) => i.dari_resep) };
 }

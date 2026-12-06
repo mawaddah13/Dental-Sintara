@@ -1,39 +1,45 @@
 // aturan bisnis transaksi obat: checkout keranjang / tebus resep & verifikasi pesanan (br-08)
 import { transaksiDb } from '../db';
-import { ErrorAplikasi, wajibBulat, wajibPilihan, wajibTeks } from '../validasi';
+import { ErrorAplikasi, wajibPilihan, wajibTeks } from '../validasi';
 
-/** pasien checkout, body: { fk_kunjungan_id (opsional), items: [{ fk_obat_id, jumlah }] } */
-export async function checkout(userId, b) {
-  let daftar = [];
-  if (Array.isArray(b.items)) daftar = b.items;
-  const items = daftar.map((it, i) => ({
-    fk_obat_id: wajibBulat(it.fk_obat_id, `Obat baris ${i + 1}`, { min: 1 }),
-    jumlah: wajibBulat(it.jumlah, `Jumlah baris ${i + 1}`, { min: 1, maks: 100 }),
-  }));
-  if (!items.length) throw new ErrorAplikasi('Keranjang masih kosong.');
-  if (new Set(items.map((i) => i.fk_obat_id)).size !== items.length) throw new ErrorAplikasi('Ada obat ganda di keranjang.');
-  let kunjunganId = null;
-  if (b.fk_kunjungan_id) kunjunganId = wajibBulat(b.fk_kunjungan_id, 'Kunjungan', { min: 1 });
-
+/**
+ * pasien membuat pesanan dari isi keranjangnya.
+ * daftar obat, harga & asal obat dibaca server dari tabel keranjang, bukan dari browser,
+ * supaya harga dan status resep tidak dapat diubah dari sisi pengguna
+ */
+export async function checkout(userId) {
   const trx = await transaksiDb(async (c) => {
     const { rows: pr } = await c.query(`SELECT id FROM pasien WHERE fk_user_id = $1`, [userId]);
     if (!pr.length) throw new ErrorAplikasi('Profil pasien tidak ditemukan.', 404);
     const pasienId = pr[0].id;
 
-    const { rows: obat } = await c.query(
-      `SELECT id, nama_obat, satuan, harga, stok, butuh_resep, is_active FROM obat WHERE id = ANY($1::INTEGER[])`,
-      [items.map((i) => i.fk_obat_id)],
+    const { rows: kr } = await c.query(
+      `SELECT id, fk_kunjungan_id FROM keranjang_obat WHERE fk_pasien_id = $1 FOR UPDATE`,
+      [pasienId],
     );
+    if (!kr.length) throw new ErrorAplikasi('Keranjang masih kosong.');
+    const keranjangId = kr[0].id;
 
-    let resep = null;
-    if (kunjunganId) {
-      const { rows } = await c.query(
-        `SELECT pm.resep_json FROM kunjungan k JOIN pemeriksaan pm ON pm.fk_kunjungan_id = k.id
+    const { rows: baris } = await c.query(
+      `SELECT d.fk_obat_id, d.jumlah, d.dari_resep, d.maks_resep,
+              o.nama_obat, o.satuan, o.harga, o.stok, o.butuh_resep, o.is_active
+         FROM detail_keranjang_obat d JOIN obat o ON o.id = d.fk_obat_id
+        WHERE d.fk_keranjang_id = $1 ORDER BY d.id`,
+      [keranjangId],
+    );
+    if (!baris.length) throw new ErrorAplikasi('Keranjang masih kosong.');
+
+    // kunjungan hanya dicatat bila keranjang benar-benar memuat obat dari resep dokter
+    let kunjunganId = null;
+    if (baris.some((b) => b.dari_resep)) kunjunganId = kr[0].fk_kunjungan_id;
+
+    if (kunjunganId !== null) {
+      const { rows: pm } = await c.query(
+        `SELECT pm.id FROM kunjungan k JOIN pemeriksaan pm ON pm.fk_kunjungan_id = k.id
           WHERE k.id = $1 AND k.fk_pasien_id = $2 AND k.status_kunjungan = 'selesai'`,
         [kunjunganId, pasienId],
       );
-      if (!rows.length) throw new ErrorAplikasi('Resep dari kunjungan tersebut tidak ditemukan.');
-      resep = rows[0].resep_json || [];
+      if (!pm.length) throw new ErrorAplikasi('Resep dari kunjungan tersebut tidak ditemukan.');
       const { rows: sudah } = await c.query(
         `SELECT kode_transaksi FROM transaksi_obat WHERE fk_kunjungan_id = $1 AND status_transaksi <> 'batal'`,
         [kunjunganId],
@@ -42,32 +48,27 @@ export async function checkout(userId, b) {
     }
 
     let total = 0;
-    const detail = items.map((it) => {
-      const o = obat.find((x) => x.id === it.fk_obat_id);
-      if (!o || !o.is_active) throw new ErrorAplikasi('Ada obat yang tidak tersedia lagi di katalog.');
-      if (it.jumlah > o.stok) throw new ErrorAplikasi(`Stok ${o.nama_obat} tidak mencukupi (tersisa ${o.stok}).`);
-      let r = null;
-      if (resep) r = resep.find((x) => Number(x.fk_obat_id) === o.id);
-      const subtotal = Number(o.harga) * it.jumlah;
+    const detail = baris.map((b) => {
+      if (!b.is_active) throw new ErrorAplikasi(`${b.nama_obat} tidak tersedia lagi di katalog. Keluarkan dari keranjang.`);
+      if (b.jumlah > b.stok) throw new ErrorAplikasi(`Stok ${b.nama_obat} tidak mencukupi (tersisa ${b.stok}).`);
+      const subtotal = Number(b.harga) * b.jumlah;
       total += subtotal;
-      // asal obat ditentukan server, bukan dari browser:
-      // - ada di resep dokter & jumlahnya tidak melebihi resep = 'resep', langsung disetujui
+      // asal obat ditentukan server dari penanda keranjang:
+      // - obat resep dokter & jumlahnya tidak melebihi resep = 'resep', langsung disetujui
       // - obat bebas pilihan sendiri = 'mandiri', langsung disetujui
-      // - obat keras (butuh resep) pilihan sendiri = 'mandiri', menunggu keputusan resepsionis
+      // - obat keras pilihan sendiri = 'mandiri', menunggu keputusan resepsionis
       let sumber = 'mandiri';
       let statusSetuju = 'disetujui';
-      if (r && it.jumlah <= Number(r.jumlah)) {
-        sumber = 'resep';
-      } else if (o.butuh_resep) {
-        statusSetuju = 'menunggu';
-      }
+      if (b.dari_resep && b.maks_resep !== null && b.jumlah <= b.maks_resep) sumber = 'resep';
+      else if (b.butuh_resep) statusSetuju = 'menunggu';
       // nama, satuan & status resep disalin supaya riwayat tetap terbaca walau obatnya nanti dihapus
       return {
-        ...it,
-        nama_obat: o.nama_obat,
-        satuan: o.satuan,
-        butuh_resep: o.butuh_resep,
-        harga: Number(o.harga),
+        fk_obat_id: b.fk_obat_id,
+        jumlah: b.jumlah,
+        nama_obat: b.nama_obat,
+        satuan: b.satuan,
+        butuh_resep: b.butuh_resep,
+        harga: Number(b.harga),
         subtotal,
         sumber,
         status_persetujuan: statusSetuju,
@@ -75,7 +76,7 @@ export async function checkout(userId, b) {
     });
 
     await c.query(`SELECT PG_ADVISORY_XACT_LOCK(HASHTEXT('transaksi:' || CURRENT_DATE::TEXT))`);
-    const { rows: kr } = await c.query(
+    const { rows: kode } = await c.query(
       `SELECT 'TRX-' || TO_CHAR(CURRENT_DATE, 'YYYYMMDD') || '-' ||
               LPAD((COALESCE(MAX(SUBSTRING(kode_transaksi FROM '([0-9]+)$')::INT), 0) + 1)::TEXT, 3, '0') AS kode
          FROM transaksi_obat WHERE kode_transaksi LIKE 'TRX-' || TO_CHAR(CURRENT_DATE, 'YYYYMMDD') || '-%'`,
@@ -83,7 +84,7 @@ export async function checkout(userId, b) {
     const { rows: tr } = await c.query(
       `INSERT INTO transaksi_obat (kode_transaksi, fk_pasien_id, fk_kunjungan_id, total_harga)
        VALUES ($1, $2, $3, $4) RETURNING id, kode_transaksi, total_harga, status_transaksi`,
-      [kr[0].kode, pasienId, kunjunganId, total],
+      [kode[0].kode, pasienId, kunjunganId, total],
     );
     for (const d of detail) {
       await c.query(
@@ -92,6 +93,9 @@ export async function checkout(userId, b) {
         [tr[0].id, d.fk_obat_id, d.nama_obat, d.satuan, d.butuh_resep, d.jumlah, d.harga, d.subtotal, d.sumber, d.status_persetujuan],
       );
     }
+    // keranjang dikosongkan di transaksi yang sama supaya pesanan tidak bisa dibuat dua kali
+    await c.query(`DELETE FROM detail_keranjang_obat WHERE fk_keranjang_id = $1`, [keranjangId]);
+    await c.query(`UPDATE keranjang_obat SET fk_kunjungan_id = NULL, updated_at = NOW() WHERE id = $1`, [keranjangId]);
     return { ...tr[0], ada_menunggu: detail.some((d) => d.status_persetujuan === 'menunggu') };
   });
 

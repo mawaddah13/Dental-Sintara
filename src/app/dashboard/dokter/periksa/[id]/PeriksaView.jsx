@@ -228,15 +228,15 @@ function HasilPemeriksaan({ k, hasil }) {
         <dt className="text-teks-pudar">Catatan</dt>
         <dd className="font-semibold">{strip(hasil.catatan_dokter)}</dd>
         <dt className="text-teks-pudar">Resep</dt>
-        <dd className="font-semibold">{teksResep(hasil.resep_json)}</dd>
+        <dd className="font-semibold">{teksResep(hasil.resep)}</dd>
       </dl>
     </Card>
   );
 }
 
-function namaObatResep(resep) {
-  if (!resep || resep.length === 0) return '';
-  return `, resep: ${resep.map((x) => x.nama_obat).join(', ')}`;
+function namaObatResep(namaObat) {
+  if (!namaObat) return '';
+  return `, resep: ${namaObat}`;
 }
 
 export default function PeriksaView({ kunjungan: k, riwayat, hasil, layanan, obat }) {
@@ -301,7 +301,7 @@ export default function PeriksaView({ kunjungan: k, riwayat, hasil, layanan, oba
                 <div className="text-[13px]">{r.diagnosa}</div>
                 <div className="text-xs text-teks-pudar">
                   {r.nama_dokter}
-                  {namaObatResep(r.resep_json)}
+                  {namaObatResep(r.resep_nama)}
                 </div>
               </div>
             ))}

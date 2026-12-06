@@ -301,12 +301,18 @@ export async function ambilStatAntrean() {
 
 const URUT_RIWAYAT = { terbaru: 'k.tanggal_kunjungan DESC, k.id DESC', terlama: 'k.tanggal_kunjungan, k.id' };
 
+/**
+ * melengkapi satu baris resep_obat dengan harga & stok terkini dari master obat.
+ * obat yang sudah dihapus tetap terbaca karena nama & satuannya tersimpan di baris resep
+ */
 function lengkapiResep(item, daftarObat) {
-  const o = daftarObat.find((x) => x.id === Number(item.fk_obat_id));
+  let obatId = null;
+  if (item.fk_obat_id !== null && item.fk_obat_id !== undefined) obatId = Number(item.fk_obat_id);
+  const o = daftarObat.find((x) => x.id === obatId);
   const hasil = {
-    fk_obat_id: Number(item.fk_obat_id),
+    fk_obat_id: obatId,
     nama_obat: item.nama_obat,
-    satuan: item.satuan || '',
+    satuan: item.satuan,
     harga: 0,
     stok: 0,
     butuh_resep: true,
@@ -329,8 +335,8 @@ function lengkapiResep(item, daftarObat) {
 export async function ambilRiwayatKonsul({ pasienId, dari = null, sampai = null, urut = 'terbaru' }) {
   const rows = await banyak(
     `SELECT k.id, k.kode_kunjungan, k.tanggal_kunjungan, k.keluhan, d.nama_dokter, po.nama_poli AS spesialisasi,
-            COALESCE(l.nama_layanan, pm.nama_layanan) AS nama_layanan, pm.diagnosa, pm.tindakan_detail, pm.catatan_dokter, pm.resep_json,
-            t.kode_transaksi AS tebus_kode, t.status_transaksi AS tebus_status
+            COALESCE(l.nama_layanan, pm.nama_layanan) AS nama_layanan, pm.diagnosa, pm.tindakan_detail, pm.catatan_dokter,
+            pm.id AS fk_pemeriksaan_id, t.kode_transaksi AS tebus_kode, t.status_transaksi AS tebus_status
        FROM kunjungan k
        JOIN pemeriksaan pm ON pm.fk_kunjungan_id = k.id
        JOIN dokter d ON d.id = k.fk_dokter_id
@@ -344,8 +350,19 @@ export async function ambilRiwayatKonsul({ pasienId, dari = null, sampai = null,
       ORDER BY ${urutanSql(urut, URUT_RIWAYAT, 'terbaru')}`,
     [pasienId, dari, sampai],
   );
-  const daftarObat = await banyak(`SELECT id, nama_obat, satuan, harga, stok, butuh_resep FROM obat WHERE is_active`);
-  return rows.map((r) => ({ ...r, resep: (r.resep_json || []).map((item) => lengkapiResep(item, daftarObat)) }));
+  if (rows.length === 0) return [];
+  const [daftarObat, barisResep] = await Promise.all([
+    banyak(`SELECT id, nama_obat, satuan, harga, stok, butuh_resep FROM obat WHERE is_active`),
+    banyak(
+      `SELECT fk_pemeriksaan_id, fk_obat_id, nama_obat, satuan, jumlah, dosis FROM resep_obat
+        WHERE fk_pemeriksaan_id = ANY($1::INTEGER[]) ORDER BY id`,
+      [rows.map((r) => r.fk_pemeriksaan_id)],
+    ),
+  ]);
+  return rows.map((r) => ({
+    ...r,
+    resep: barisResep.filter((x) => x.fk_pemeriksaan_id === r.fk_pemeriksaan_id).map((item) => lengkapiResep(item, daftarObat)),
+  }));
 }
 
 /** detail satu kunjungan untuk halaman pemeriksaan dokter */
@@ -363,25 +380,32 @@ export async function ambilDetailPemeriksaan(kunjunganId) {
   if (!kunjungan) return null;
   const [riwayat, hasil] = await Promise.all([
     banyak(
-      `SELECT k.kode_kunjungan, k.tanggal_kunjungan, d.nama_dokter, COALESCE(l.nama_layanan, pm.nama_layanan) AS nama_layanan, pm.diagnosa, pm.resep_json
+      `SELECT k.kode_kunjungan, k.tanggal_kunjungan, d.nama_dokter, COALESCE(l.nama_layanan, pm.nama_layanan) AS nama_layanan, pm.diagnosa,
+              (SELECT STRING_AGG(r.nama_obat, ', ' ORDER BY r.id) FROM resep_obat r WHERE r.fk_pemeriksaan_id = pm.id) AS resep_nama
          FROM pemeriksaan pm JOIN kunjungan k ON k.id = pm.fk_kunjungan_id JOIN dokter d ON d.id = k.fk_dokter_id
          LEFT JOIN layanan_gigi l ON l.id = pm.fk_layanan_id
         WHERE k.fk_pasien_id = $1 AND k.id <> $2 ORDER BY k.tanggal_kunjungan DESC LIMIT 10`,
       [kunjungan.fk_pasien_id, kunjungan.id],
     ),
     satu(
-      `SELECT pm.diagnosa, pm.tindakan_detail, pm.catatan_dokter, pm.resep_json, COALESCE(l.nama_layanan, pm.nama_layanan) AS nama_layanan
+      `SELECT pm.id, pm.diagnosa, pm.tindakan_detail, pm.catatan_dokter, COALESCE(l.nama_layanan, pm.nama_layanan) AS nama_layanan
          FROM pemeriksaan pm LEFT JOIN layanan_gigi l ON l.id = pm.fk_layanan_id WHERE pm.fk_kunjungan_id = $1`,
       [kunjungan.id],
     ),
   ]);
-  return { kunjungan, riwayat, hasil };
+  if (!hasil) return { kunjungan, riwayat, hasil: null };
+  const resep = await banyak(
+    `SELECT fk_obat_id, nama_obat, satuan, jumlah, dosis FROM resep_obat WHERE fk_pemeriksaan_id = $1 ORDER BY id`,
+    [hasil.id],
+  );
+  return { kunjungan, riwayat, hasil: { ...hasil, resep } };
 }
 
 export async function ambilRiwayatPemeriksaanDokter({ dokterId, dari = null, sampai = null, q = '', urut = 'terbaru' }) {
   return banyak(
     `SELECT k.id, k.kode_kunjungan, k.tanggal_kunjungan, ps.nama_pasien, ps.no_rekam_medis,
-            COALESCE(l.nama_layanan, pm.nama_layanan) AS nama_layanan, pm.diagnosa, JSONB_ARRAY_LENGTH(pm.resep_json)::INT AS jumlah_resep
+            COALESCE(l.nama_layanan, pm.nama_layanan) AS nama_layanan, pm.diagnosa,
+            (SELECT COUNT(*) FROM resep_obat r WHERE r.fk_pemeriksaan_id = pm.id)::INT AS jumlah_resep
        FROM pemeriksaan pm JOIN kunjungan k ON k.id = pm.fk_kunjungan_id JOIN pasien ps ON ps.id = k.fk_pasien_id
        LEFT JOIN layanan_gigi l ON l.id = pm.fk_layanan_id
       WHERE k.fk_dokter_id = $1

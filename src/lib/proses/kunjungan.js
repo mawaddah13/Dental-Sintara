@@ -349,11 +349,19 @@ export async function simpanPemeriksaan(userId, b) {
         return { fk_obat_id: o.id, nama_obat: o.nama_obat, satuan: o.satuan, jumlah: r.jumlah, dosis: r.dosis };
       });
     }
-    await c.query(
-      `INSERT INTO pemeriksaan (fk_kunjungan_id, fk_layanan_id, nama_layanan, diagnosa, tindakan_detail, catatan_dokter, resep_json)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::JSONB)`,
-      [kunjunganId, layananId, lay[0].nama_layanan, diagnosa, tindakan, catatan, JSON.stringify(resep)],
+    const { rows: pm } = await c.query(
+      `INSERT INTO pemeriksaan (fk_kunjungan_id, fk_layanan_id, nama_layanan, diagnosa, tindakan_detail, catatan_dokter)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
+      [kunjunganId, layananId, lay[0].nama_layanan, diagnosa, tindakan, catatan],
     );
+    // satu baris resep_obat per obat. nama & satuan disalin supaya resep tetap terbaca walau obatnya dihapus
+    for (const r of resep) {
+      await c.query(
+        `INSERT INTO resep_obat (fk_pemeriksaan_id, fk_obat_id, nama_obat, satuan, jumlah, dosis)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [pm[0].id, r.fk_obat_id, r.nama_obat, r.satuan, r.jumlah, r.dosis],
+      );
+    }
     await c.query(`UPDATE kunjungan SET status_kunjungan = 'selesai', fk_diproses_oleh = $2 WHERE id = $1`, [kunjunganId, userId]);
   });
   return { message: 'Hasil pemeriksaan tersimpan. Kunjungan selesai.' };

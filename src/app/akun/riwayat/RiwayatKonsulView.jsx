@@ -15,7 +15,7 @@ function StatusTebus({ r }) {
       </span>
     );
   }
-  return <TombolTebusResep kunjungan={{ id: r.id, kode_kunjungan: r.kode_kunjungan }} items={r.resep} />;
+  return <TombolTebusResep kunjungan={{ id: r.id, kode_kunjungan: r.kode_kunjungan }} />;
 }
 
 function KartuRiwayat({ r, index }) {

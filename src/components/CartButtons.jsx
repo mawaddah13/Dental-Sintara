@@ -1,6 +1,7 @@
 'use client';
 
-// tombol yang berinteraksi dengan keranjang obat (disimpan di browser)
+// tombol yang berinteraksi dengan keranjang obat (tersimpan di basis data)
+import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { FiPlus, FiShoppingCart } from 'react-icons/fi';
 import { Button } from './ui';
@@ -10,6 +11,7 @@ import { useNotifikasi } from '@/lib/browser/notifikasi';
 export function TombolTambahKeranjang({ obat, isPasien }) {
   const router = useRouter();
   const tampilkan = useNotifikasi();
+  const [sedangProses, setSedangProses] = useState(false);
 
   if (obat.stok <= 0) {
     return (
@@ -18,40 +20,53 @@ export function TombolTambahKeranjang({ obat, isPasien }) {
       </Button>
     );
   }
-  const klik = () => {
+  const klik = async () => {
     if (!isPasien) {
       router.push('/login?next=/obat');
       return;
     }
-    tambahKeKeranjang(obat);
-    let pesan = `${obat.nama_obat} masuk ke keranjang.`;
-    if (obat.butuh_resep) pesan = `${obat.nama_obat} masuk ke keranjang. Obat keras perlu disetujui resepsionis.`;
-    tampilkan(pesan);
+    setSedangProses(true);
+    const hasil = await tambahKeKeranjang(obat);
+    setSedangProses(false);
+    if (hasil.ok === false) {
+      tampilkan(hasil.message, 'gagal');
+      return;
+    }
+    tampilkan(hasil.message);
   };
+
+  let teks = 'Tambah';
+  if (sedangProses) teks = 'Menambah…';
   return (
-    <Button size="sm" onClick={klik}>
-      <FiPlus /> Tambah
+    <Button size="sm" onClick={klik} disabled={sedangProses}>
+      <FiPlus /> {teks}
     </Button>
   );
 }
 
-/** tebus resep otomatis: masukkan seluruh obat resep ke keranjang lalu buka keranjang */
-export function TombolTebusResep({ kunjungan, items }) {
+/** tebus resep otomatis: seluruh obat resep yang stoknya ada dimasukkan ke keranjang oleh server */
+export function TombolTebusResep({ kunjungan }) {
   const router = useRouter();
   const tampilkan = useNotifikasi();
-  const klik = () => {
-    const { masuk, habis } = tebusResep(kunjungan, items);
-    if (masuk.length === 0) {
-      tampilkan('Seluruh obat pada resep ini sedang kosong. Hubungi apotek klinik.', 'gagal');
+  const [sedangProses, setSedangProses] = useState(false);
+
+  const klik = async () => {
+    setSedangProses(true);
+    const hasil = await tebusResep(kunjungan);
+    setSedangProses(false);
+    if (hasil.ok === false) {
+      tampilkan(hasil.message, 'gagal');
       return;
     }
-    if (habis.length > 0) tampilkan(`Stok habis, tidak dimasukkan: ${habis.join(', ')}.`, 'gagal');
-    else tampilkan('Seluruh obat resep masuk ke keranjang.');
+    tampilkan(hasil.message);
     router.push('/keranjang');
   };
+
+  let teks = 'Tebus Resep Otomatis';
+  if (sedangProses) teks = 'Memproses…';
   return (
-    <Button size="sm" variant="biru" onClick={klik}>
-      <FiShoppingCart /> Tebus Resep Otomatis
+    <Button size="sm" variant="biru" onClick={klik} disabled={sedangProses}>
+      <FiShoppingCart /> {teks}
     </Button>
   );
 }

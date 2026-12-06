@@ -34,15 +34,18 @@ export const apiKunjungan = {
   ubahStatus: (id, status) => panggil(`/api/kunjungan/${id}/status`, 'PATCH', { status }),
 };
 
+export const apiKeranjang = {
+  isi: () => panggil('/api/keranjang'),
+  tambah: (obatId) => panggil('/api/keranjang', 'POST', { aksi: 'tambah', fk_obat_id: obatId }),
+  ubah: (obatId, delta) => panggil('/api/keranjang', 'POST', { aksi: 'ubah', fk_obat_id: obatId, delta }),
+  hapus: (obatId) => panggil('/api/keranjang', 'POST', { aksi: 'hapus', fk_obat_id: obatId }),
+  kosongkan: () => panggil('/api/keranjang', 'POST', { aksi: 'kosongkan' }),
+  tebus: (kunjunganId) => panggil('/api/keranjang', 'POST', { aksi: 'tebus', fk_kunjungan_id: kunjunganId }),
+};
+
 export const apiTransaksi = {
-  checkout: (keranjang) => {
-    let kunjunganId = null;
-    if (keranjang.items.some((i) => i.dari_resep)) kunjunganId = keranjang.fk_kunjungan_id;
-    return panggil('/api/transaksi-obat', 'POST', {
-      fk_kunjungan_id: kunjunganId,
-      items: keranjang.items.map((i) => ({ fk_obat_id: i.fk_obat_id, jumlah: i.jumlah })),
-    });
-  },
+  // isi pesanan dibaca server dari keranjang pasien, jadi browser tidak mengirim daftar obat & harga
+  checkout: () => panggil('/api/transaksi-obat', 'POST', {}),
   ubahStatus: (id, status, alasan = '') => panggil(`/api/transaksi-obat/${id}`, 'PATCH', { status, alasan }),
   putuskanItem: (id, detailId, keputusan, alasan = '') => panggil(`/api/transaksi-obat/${id}/item/${detailId}`, 'PATCH', { keputusan, alasan }),
 };

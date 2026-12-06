@@ -1,5 +1,5 @@
 // get /api/transaksi-obat (pasien: miliknya, resepsionis/admin: semua) & post (checkout pasien)
-import { apiRoute, bacaBody, jsonOk } from '@/lib/respon';
+import { apiRoute, jsonOk } from '@/lib/respon';
 import { idPasien, wajibRole } from '@/lib/sesi';
 import { STATUS_TRANSAKSI } from '@/lib/konstanta';
 import { wajibPilihan } from '@/lib/validasi';
@@ -15,7 +15,7 @@ export const GET = apiRoute(async (req) => {
   return jsonOk({ transaksi: await daftarTransaksi(filter) });
 });
 
-export const POST = apiRoute(async (req) => {
+export const POST = apiRoute(async () => {
   const sesi = await wajibRole('pasien');
-  return jsonOk(await checkout(sesi.uid, await bacaBody(req)), 201);
+  return jsonOk(await checkout(sesi.uid), 201);
 });

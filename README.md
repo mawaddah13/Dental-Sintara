@@ -1,4 +1,4 @@
- <div align="center">
+<div align="center">
   <img src="public/images/logo.png" alt="Logo Dental Sintara" width="220" />
 
   <h1>DENTAL SINTARA</h1>
@@ -79,10 +79,13 @@ Dental Sintara dibangun dengan tiga prinsip:
 - Bila resep memuat obat yang membuat pasien alergi, muncul **peringatan di baris obat** dan **konfirmasi sebelum menyimpan**.
 - Menyimpan form sekaligus menyelesaikan kunjungan. Satu kunjungan hanya boleh punya satu hasil pemeriksaan.
 - Riwayat medis pasien tampil di samping form, lengkap dengan diagnosa dan resep sebelumnya.
+- Resep disimpan satu baris per obat pada tabel `resep_obat`, dengan foreign key ke master obat. Nama dan satuan obat ikut disalin, sehingga resep lama tetap terbaca walau obatnya dihapus dari katalog.
 
 ### 5. 💊 Apotek dan Penebusan Resep
 
 - Pasien menambahkan obat ke **keranjang**, atau menebus resep dokter langsung dari riwayat konsultasi.
+- **Keranjang tersimpan di basis data**, bukan di browser. Isinya tetap ada setelah pasien keluar lalu masuk kembali, bahkan dari perangkat lain, dan keranjang satu pasien tidak pernah terbaca oleh pasien lain.
+- Daftar obat, harga, dan asal obat pada pesanan dibaca server langsung dari keranjang, sehingga tidak dapat diubah dari sisi pengguna.
 - Obat keras yang dibeli tanpa resep harus **disetujui resepsionis** terlebih dahulu, dan penolakan wajib disertai alasan.
 - Resepsionis mengonfirmasi pesanan, menyiapkan obat, lalu menyelesaikannya setelah pembayaran di kasir.
 - **Stok berkurang saat pesanan selesai**, untuk seluruh item sekaligus dalam satu transaksi database. Stok tidak pernah bernilai negatif.
@@ -144,6 +147,7 @@ Alasan wajib diisi, dan nomor antrean dilepas agar bisa dipakai pasien lain.
 
 ```text
 Pasien tambah obat ke keranjang / tebus resep dokter
+       (keranjang_obat + detail_keranjang_obat)
                    │
                    ▼
          Menunggu Konfirmasi ──► Pasien atau resepsionis batal ──► Batal
@@ -208,19 +212,23 @@ Basis data Dental Sintara terdiri atas **14 tabel** yang saling berhubungan. Tab
 | 1 | `users` | Menyimpan informasi akun pengguna sistem, termasuk data login, role, dan status akun. |
 | 2 | `pasien` | Menyimpan informasi identitas pasien, nomor rekam medis, data kontak, dan riwayat alergi. |
 | 3 | `poli` | Menyimpan informasi poli klinik gigi beserta deskripsi dan ikon poli. |
-| 4 | `dokter` | Menyimpan informasi identitas dan profil dokter, termasuk spesialisasi, foto, pengalaman, keahlian, dan prestasi. |
-| 5 | `jadwal_layanan` | Menyimpan jadwal praktik dokter, meliputi hari, jam praktik, kuota pasien, dan status jadwal. |
-| 6 | `kunjungan` | Menyimpan informasi pendaftaran dan kunjungan pasien, termasuk jadwal, keluhan, nomor antrean, dan status kunjungan. |
-| 7 | `layanan_gigi` | Menyimpan informasi jenis layanan kesehatan gigi beserta deskripsi dan estimasi biayanya. |
+| 4 | `dokter` | Menyimpan informasi identitas dan profil dokter, termasuk poli, foto, pengalaman, keahlian, dan prestasi. |
+| 5 | `layanan_gigi` | Menyimpan informasi jenis layanan kesehatan gigi beserta deskripsi dan estimasi biayanya. |
+| 6 | `jadwal_layanan` | Menyimpan jadwal praktik dokter, meliputi hari, jam praktik, kuota pasien, dan status jadwal. |
+| 7 | `kunjungan` | Menyimpan informasi pendaftaran dan kunjungan pasien, termasuk jadwal, keluhan, nomor antrean, dan status kunjungan. |
 | 8 | `pemeriksaan` | Menyimpan hasil pemeriksaan pasien, seperti diagnosa, tindakan dokter, dan catatan pemeriksaan. |
-| 9 | `resep_obat` | Menyimpan informasi resep obat yang diberikan dokter kepada pasien berdasarkan hasil pemeriksaan. |
-| 10 | `obat` | Menyimpan informasi produk obat dan produk perawatan gigi, termasuk kategori, satuan, harga, dan stok. |
-| 11 | `keranjang_obat` | Menyimpan informasi keranjang obat milik pasien. |
-| 12 | `detail_keranjang_obat` | Menyimpan rincian obat yang dimasukkan ke keranjang, termasuk jumlah dan informasi obat resep. |
+| 9 | `obat` | Menyimpan informasi produk obat dan produk perawatan gigi, termasuk kategori, satuan, harga, dan stok. |
+| 10 | `resep_obat` | Menyimpan resep obat yang diberikan dokter pada satu pemeriksaan: obat, jumlah, dan aturan pakai. Satu baris untuk satu obat. |
+| 11 | `keranjang_obat` | Menyimpan keranjang obat milik pasien. Satu pasien memiliki satu keranjang yang dipakai terus. |
+| 12 | `detail_keranjang_obat` | Menyimpan rincian obat di dalam keranjang, termasuk jumlah dan batas jumlah obat resep. |
 | 13 | `transaksi_obat` | Menyimpan informasi transaksi pembelian atau penebusan obat pasien, termasuk total harga dan status transaksi. |
 | 14 | `detail_transaksi_obat` | Menyimpan rincian obat dalam setiap transaksi, seperti jumlah, harga satuan, dan subtotal. |
 
-Entitas `kunjungan` menghubungkan pasien, dokter, dan jadwal praktik. Hasil pemeriksaan dicatat pada tabel `pemeriksaan`, sedangkan resep yang diberikan dokter disimpan pada `resep_obat`. Pengelolaan pembelian obat dilakukan melalui `keranjang_obat`, `detail_keranjang_obat`, `transaksi_obat`, dan `detail_transaksi_obat`.
+> Urutan di atas sama dengan urutan `CREATE TABLE` pada `database/schema.sql`, sehingga tabel induk selalu dibuat sebelum tabel yang merujuknya.
+
+Entitas `kunjungan` menghubungkan pasien, dokter, dan jadwal praktik. Hasil pemeriksaan dicatat pada tabel `pemeriksaan`, sedangkan resep yang diberikan dokter disimpan sebagai baris-baris pada `resep_obat`. Pengelolaan pembelian obat dilakukan melalui `keranjang_obat`, `detail_keranjang_obat`, `transaksi_obat`, dan `detail_transaksi_obat`.
+
+Seluruh aturan integritas ditulis **deklaratif** pada level skema: `PRIMARY KEY`, `FOREIGN KEY` beserta aturan `ON DELETE`, `UNIQUE`, `NOT NULL`, `DEFAULT`, `CHECK`, dan indeks unik parsial. Tidak ada trigger maupun stored procedure, sehingga aturan yang butuh beberapa langkah (kuota, nomor antrean, pengurangan stok) dijalankan aplikasi di dalam transaksi `BEGIN / COMMIT / ROLLBACK`.
 
 ## 🗃️ Struktur Direktori
 
@@ -242,7 +250,7 @@ dental-sintara/
 │   │   ├── login/               # Login dan daftar akun pasien
 │   │   ├── jadwal-dokter/       # Direktori dokter dan jadwal
 │   │   ├── dokter/[id]/         # Profil dokter
-│   │   ├── obat/ · keranjang/   # Katalog obat dan keranjang
+│   │   ├── obat/ · keranjang/   # Katalog obat dan keranjang pasien
 │   │   ├── akun/                # Portal pasien: profil, janji temu, riwayat, pembelian
 │   │   ├── dashboard/
 │   │   │   ├── admin/           # Ringkasan, pengguna, poli, jadwal, layanan, obat
@@ -255,7 +263,7 @@ dental-sintara/
 │   ├── lib/
 │   │   ├── db.js                # Koneksi PostgreSQL, query berparameter, transaksi
 │   │   ├── query.js             # Seluruh query baca data
-│   │   ├── proses/              # Logika simpan data: akun, master, kunjungan, transaksi, foto
+│   │   ├── proses/              # Logika simpan data: akun, master, kunjungan, keranjang, transaksi, foto
 │   │   ├── sesi.js · token.js   # Login, cookie sesi, dan cek role
 │   │   ├── validasi.js          # Aturan input (dipakai di server dan form)
 │   │   └── browser/             # Notifikasi, form, keranjang, dan panggilan API
@@ -299,7 +307,6 @@ npm install
    1. **`database/schema.sql`**: membuat tabel, relasi, constraint, dan index. **Perhatian:** file ini menghapus (DROP) tabel lama beserta isinya.
    2. **`database/seed.sql`**: mengisi data contoh untuk pengujian aplikasi.
 
-**Catatan:** Pastikan `schema.sql` sudah memuat definisi seluruh 14 tabel, termasuk `resep_obat`, sebelum menjalankannya pada database baru.
 
 Lewat terminal, perintahnya:
 

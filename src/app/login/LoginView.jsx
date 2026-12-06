@@ -1,4 +1,3 @@
-
 'use client';
 
 // tampilan login + registrasi pasien. pemeriksaan input dilakukan sebelum dikirim ke server action
@@ -12,7 +11,7 @@ import Pilihan from '@/components/Pilihan';
 import Stepper from '@/components/Stepper';
 import { Button, Field, cn } from '@/components/ui';
 import { useForm } from '@/lib/browser/aksi';
-import { kosongkanKeranjang } from '@/lib/browser/keranjang';
+import { segarkanKeranjang } from '@/lib/browser/keranjang';
 import { ATURAN } from '@/lib/validasi';
 import { CATATAN_NIK, OPSI_JK } from '@/lib/konstanta';
 
@@ -23,7 +22,7 @@ function FormMasuk({ next }) {
   const { errors, kirimForm, saatDiubah, sedangProses } = useForm({
     aturan: ATURAN.login,
     kirim: (data) => loginAction({ ...data, next }),
-    setelahBerhasil: kosongkanKeranjang,
+    setelahBerhasil: segarkanKeranjang,
   });
 
   let teks = 'Masuk';
@@ -59,7 +58,7 @@ function FormDaftar() {
   const { errors, kirimForm, saatDiubah, periksaLangkah, sedangProses } = useForm({
     aturan: ATURAN_DAFTAR,
     kirim: (data) => registerAction(data),
-    setelahBerhasil: kosongkanKeranjang,
+    setelahBerhasil: segarkanKeranjang,
     // bila masih ada yang salah, buka langkah pertama yang berisi kesalahan
     saatTidakValid: (salah) => {
       const indeks = LANGKAH_DAFTAR.findIndex((l) => l.field.some((f) => salah[f]));
