@@ -86,13 +86,17 @@ export function wajibNik(nilai) {
   return v;
 }
 
+/** merapikan nomor HP: buang spasi, tanda hubung & kurung, lalu +62 / 62 di depan diubah menjadi 0. null bila bukan nomor HP Indonesia */
+export function rapikanTelepon(nilai) {
+  const bersih = teksDari(nilai).replace(/[\s\-()]/g, '');
+  if (!/^(\+62|62|0)8[1-9]\d{7,10}$/.test(bersih)) return null;
+  return bersih.replace(/^(\+62|62)/, '0');
+}
+
 export function wajibTelepon(nilai, label = 'Nomor telepon') {
-  const v = teksDari(nilai);
-  const digit = v.replace(/\D/g, '');
-  if (!/^[0-9+\-\s()]+$/.test(v) || digit.length < 9 || digit.length > 15) {
-    throw new ErrorAplikasi(`${label} harus 9 sampai 15 digit angka.`);
-  }
-  return v;
+  const hp = rapikanTelepon(nilai);
+  if (!hp) throw new ErrorAplikasi(`${label} harus nomor HP Indonesia, contoh 0812 3456 7890.`);
+  return hp;
 }
 
 function duaDigit(n) {
@@ -161,10 +165,7 @@ function cekSatuField(nilai, aturan, semuaData) {
 
   if (aturan.jenis === 'email' && !POLA_EMAIL.test(v)) return 'Format email belum benar, contoh: nama@gmail.com';
   if (aturan.jenis === 'nik' && !/^\d{16}$/.test(v)) return 'NIK harus 16 digit angka sesuai KTP.';
-  if (aturan.jenis === 'telepon') {
-    const digit = v.replace(/\D/g, '');
-    if (!/^[0-9+\-\s()]+$/.test(v) || digit.length < 9 || digit.length > 15) return 'Nomor telepon harus 9 sampai 15 digit angka.';
-  }
+  if (aturan.jenis === 'telepon' && !rapikanTelepon(v)) return 'Nomor telepon harus nomor HP Indonesia, contoh 0812 3456 7890.';
   if (aturan.jenis === 'tanggal-lahir') {
     if (v > batasUsia(0)) return 'Tanggal lahir tidak boleh melebihi hari ini.';
     if (v < '1900-01-01') return 'Tanggal lahir tidak masuk akal.';
