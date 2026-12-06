@@ -17,7 +17,7 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="id" className={` ${jakarta.variable} scroll-smooth`}>
+    <html lang="id" data-scroll-behavior="smooth" className={` ${jakarta.variable} scroll-smooth`}>
       <body className="font-sans">
         <Toaster>{children}</Toaster>
       </body>
